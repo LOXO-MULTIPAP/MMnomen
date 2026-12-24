@@ -1,0 +1,25 @@
+pattern,term,systems
+low[^a-z]*specific\w*|non[^a-z]*specific|unspecific|inespec\w*,non-specific,LOWSPEC
+multi[^a-z]*system\w*|mutisystemic|multsystem|multisist\w*,multisystem,MULTI
+cardiovascular risk factors?|ris?c?k factors?|factor(es)? de riesgo,CV risk factors,MET
+cardio[^a-z]*m(e|t)[a-z]*b\w*|metabolic[^a-z]*cardiovascular|cardiovascular[^a-z]*metabolic,cardiometabolic,MET;CV
+cardio[^a-z]*respirat\w*|cardio[^a-z]*pulmon\w*|cardiorrespirat\w*,cardiorespiratory,CV;RES
+cardio[^a-z]*ren\w*,cardiorenal,CV;REN
+neuro[^a-z]*p?s?[iy]?[ck]?[hi]?[ai]at\w*|neuroppsych\w*|neuropsiqui\w*|neuropsiat\w*,neuropsychiatric,NEU;PSY
+cerebrovasc\w*,cerebrovascular,CV
+neuro\w*|cognitive|frailty,neurological,NEU
+psychiat\w*|affective|mental|depress\w*|depresi\w*|psiqui\w*,mental health,PSY
+metab\w*|diabet\w*|dyslip\w*|obes\w*,metabolic,MET
+cardiovasc\w*|cardio\b|cardiac|vascul\w*|valvular|ischemic|heart,cardiovascular,CV
+renal|kidney|rinon,renal,REN
+respirat\w*|pulmon\w*|asthma\w*,respiratory,RES
+musculo\w*|musmusculo\w*|osteo\w*|chronic pain|dorsopath\w*,musculoskeletal,MSK
+digest\w*|gastro\w*|hepat\w*|liver,digestive,DIG
+sensor\w*|ocular|visual,sensory,SEN
+onco\w*|neoplas\w*|cancer|c.ncer,oncological,ONC
+ha?ematolog\w*|hematol\w*,haematological,HAE
+cutaneous|dermat\w*|skin|cut.neo,skin,SKN
+inflammat\w*|inflamat\w*,inflammatory,IMM;MSK
+immun\w*|inmun\w*|allerg\w*|al.rg\w*|infect\w*|infecc\w*,immune-allergic-infectious,IMM
+endocrin\w*|thyroid|tiroid\w*,endocrine-metabolic,MET
+genitourin\w*|prostat\w*,genitourinary,GU

@@ -1,0 +1,15 @@
+domain,term_en,term_es,abbr,colour
+CV,Cardiovascular,Cardiovascular,CV,#C0392B
+MET,Endocrine-metabolic,Endocrino-metabólico,MET,#E67E22
+REN,Renal,Renal,REN,#B7950B
+RES,Respiratory,Respiratorio,RES,#2E86C1
+NEU,Neurological,Neurológico,NEU,#6C3483
+PSY,Mental health,Salud mental,PSY,#AF7AC5
+MSK,Musculoskeletal,Musculoesquelético,MSK,#1E8449
+DIG,Digestive,Digestivo,DIG,#873600
+SEN,Sensory,Sensorial,SEN,#148F77
+ONC,Oncological,Oncológico,ONC,#D81B60
+HAE,Haematological,Hematológico,HAE,#7B241C
+SKN,Skin,Cutáneo,SKN,#A6761D
+IMM,Immune-allergic-infectious,Inmune-alérgico-infeccioso,IMM,#566573
+GU,Genitourinary,Genitourinario,GU,#2C3E50

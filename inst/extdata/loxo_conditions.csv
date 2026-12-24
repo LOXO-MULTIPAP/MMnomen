@@ -1,0 +1,57 @@
+condition,domain,label_en,label_es
+ATRIAL_FIBRILLATION,CV,AF,Fibrilación auricular
+BRADYCARDIAS_AND_CONDUCTION_DISEASES,CV,Bradycardia/conduction,Bradicardias y trastornos de conducción
+CARDIAC_VALVE_DISEASES,CV,Valve disease,Valvulopatías
+HEART_FAILURE,CV,Heart failure,Insuficiencia cardiaca
+ISCHEMIC_HEART_DISEASE,CV,IHD,Cardiopatía isquémica
+OTHER_CARDIOVASCULAR_DISEASES,CV,Other CV,Otras cardiovasculares
+PERIPHERAL_VASCULAR_DISEASE,CV,PVD,Enfermedad vascular periférica
+VENOUS_AND_LYMPHATIC_DISEASES,CV,Venous/lymphatic,Venosas y linfáticas
+HYPERTENSION,CV,Hypertension,Hipertensión
+DYSLIPIDEMIA,MET,Dyslipidaemia,Dislipemia
+DIABETES,MET,Diabetes,Diabetes
+OBESITY,MET,Obesity,Obesidad
+OTHER_METABOLIC_DISEASES,MET,Other metabolic,Otras metabólicas
+CHRONIC_KIDNEY_DISEASES,REN,CKD,Enfermedad renal crónica
+COPD_EMPHYSEMA_CHRONIC_BRONCHITIS,RES,COPD,EPOC
+ASTHMA,RES,Asthma,Asma
+OTHER_RESPIRATORY_DISEASES,RES,Other respiratory,Otras respiratorias
+CEREBROVASCULAR_DISEASE,CV,Cerebrovascular,Enfermedad cerebrovascular
+DEMENTIA,NEU,Dementia,Demencia
+PARKINSON_AND_PARKINSONISM,NEU,Parkinson,Parkinson y parkinsonismo
+EPILEPSY,NEU,Epilepsy,Epilepsia
+OTHER_NEUROLOGICAL_DISEASES,NEU,Other neurological,Otras neurológicas
+MIGRAINE_AND_FACIAL_PAIN_SYNDROMES,NEU,Migraine/facial pain,Migraña y dolor facial
+PERIPHERAL_NEUROPATHY,NEU,Peripheral neuropathy,Neuropatía periférica
+DEPRESSION_AND_MOOD_DISEASES,PSY,Depression,Depresión y trastornos del ánimo
+NEUROTIC_STRESS_RELATED_AND_SOMATOFORM_DISEASES,PSY,Anxiety/somatoform,Neuróticos y somatomorfos
+OTHER_PSYCHIATRIC_AND_BEHAVIORAL_DISEASES,PSY,Other psychiatric,Otras psiquiátricas
+SLEEP_DISORDERS,PSY,Sleep disorders,Trastornos del sueño
+OSTEOARTHRITIS_AND_OTHER_DEGENERATIVE_JOINT_DISEASES,MSK,Osteoarthritis,Artrosis
+OSTEOPOROSIS,MSK,Osteoporosis,Osteoporosis
+INFLAMMATORY_ARTHROPATHIES,MSK,Inflammatory arthropathy,Artropatías inflamatorias
+DORSOPATHIES,MSK,Dorsopathies,Dorsopatías
+OTHER_MUSCULOSKELETAL_AND_JOINT_DISEASES,MSK,Other MSK,Otras musculoesqueléticas
+ESOPHAGUS_STOMACH_AND_DUODENUM_DISEASES,DIG,Upper GI,Esófago-estómago-duodeno
+OTHER_DIGESTIVE_DISEASES,DIG,Other digestive,Otras digestivas
+CHRONIC_LIVER_DISEASES,DIG,Liver disease,Hepatopatía crónica
+COLITIS_AND_RELATED_DISEASES,DIG,Colitis,Colitis y relacionadas
+CHRONIC_PANCREAS_BILIARY_TRACT_AND_GALLBLADDER_DISEASES,DIG,Pancreato-biliary,Páncreas y vía biliar
+GLAUCOMA,SEN,Glaucoma,Glaucoma
+CATARACT_AND_OTHER_LENS_DISEASES,SEN,Cataract,Cataratas
+OTHER_EYE_DISEASES,SEN,Other eye,Otras oculares
+BLINDNESS_VISUAL_IMPAIRMENT,SEN,Visual impairment,Ceguera / déficit visual
+DEAFNESS_HEARING_IMPAIRMENT,SEN,Hearing loss,Sordera / hipoacusia
+EAR_NOSE_THROAT_DISEASES,SEN,ENT,Otorrinolaringológicas
+SOLID_NEOPLASMS,ONC,Solid cancer,Neoplasias sólidas
+HEMATOLOGICAL_NEOPLASMS,ONC,Haematological cancer,Neoplasias hematológicas
+ANEMIA,HAE,Anaemia,Anemia
+BLOOD_AND_BLOOD_FORMING_ORGAN_DISEASES,HAE,Blood disorders,Enf. sangre y órganos hematopoyéticos
+CHRONIC_ULCER_OF_THE_SKIN,SKN,Skin ulcer,Úlcera cutánea crónica
+OTHER_SKIN_DISEASES,SKN,Other skin,Otras cutáneas
+AUTOIMMUNE_DISEASES,IMM,Autoimmune,Autoinmunes
+ALLERGY,IMM,Allergy,Alergia
+CHRONIC_INFECTIOUS_DISEASES,IMM,Chronic infection,Infecciosas crónicas
+THYROID_DISEASES,MET,Thyroid,Tiroides
+OTHER_GENITOURINARY_DISEASES,GU,Other genitourinary,Otras genitourinarias
+PROSTATE_DISEASES,GU,Prostate,Próstata

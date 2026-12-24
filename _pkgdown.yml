@@ -1,0 +1,20 @@
+url: https://github.com/LOXO-MULTIPAP/MMnomen
+template:
+  bootstrap: 5
+navbar:
+  structure:
+    left: [intro, reference]
+    right: [search]
+reference:
+- title: Run everything
+  contents: [mmnomen, mmn_explain, run_app]
+- title: Input
+  contents: [mmn_counts, mmn_counts_from_individual, mmn_counts_from_signature, mmn_bind_counts, mmn_simulate]
+- title: Vocabulary and rules
+  contents: [mmn_dictionary, mmn_dictionary_loxo, mmn_unmapped, mmn_config]
+- title: Naming steps
+  contents: [mmn_signature, mmn_name, mmn_similarity, mmn_families]
+- title: Audit against shared people
+  contents: [mmn_overlap, mmn_overlap_crosswalk, mmn_read_label, mmn_label_equivalence, mmn_audit]
+- title: LOXO-MULTIPAP data
+  contents: [loxo_counts, loxo_overlap, loxo_expert_labels]

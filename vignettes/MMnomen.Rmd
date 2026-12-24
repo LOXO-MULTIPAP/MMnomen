@@ -1,0 +1,140 @@
+---
+title: "Naming multimorbidity patterns with MMnomen"
+output: rmarkdown::html_vignette
+vignette: >
+  %\VignetteIndexEntry{Naming multimorbidity patterns with MMnomen}
+  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEncoding{UTF-8}
+---
+
+```{r setup, include = FALSE}
+knitr::opts_chunk$set(collapse = TRUE, comment = "#>")
+library(MMnomen)
+```
+
+This vignette reproduces the LOXO-MULTIPAP case study from the aggregated
+data shipped with the package, and then shows the same workflow starting from
+individual data.
+
+## 1. Input: four counts per pattern and condition
+
+MMnomen needs, for each pattern and condition, the size of the reference
+population (`N`), of the pattern (`n_k`), the people with the condition in the
+population (`n_d`) and in the pattern (`n_dk`). These are aggregated counts,
+so patterns can be named without access to individual data.
+
+```{r}
+head(loxo_counts)
+cnt <- mmn_counts(loxo_counts, group = "group", method = "method")
+```
+
+## 2. Dictionary and thresholds
+
+The dictionary maps each condition to a clinical domain and says how domains
+are written in names. Thresholds are collected in one configuration object.
+
+```{r}
+dict <- mmn_dictionary_loxo()
+dict
+cfg <- mmn_config()
+cfg
+```
+
+## 3. Name the patterns
+
+```{r}
+res <- mmnomen(cnt, dict, cfg)
+res
+```
+
+Every name can be traced back to the decisions that produced it:
+
+```{r}
+mmn_explain(res, "W70-79|Fuzzy|2")
+```
+
+## 4. Families across methods and groups
+
+Patterns with similar signatures are grouped into families. Each pattern is
+labelled with the name of its family, so the same group of people gets the
+same name whatever method found it.
+
+```{r}
+res$families
+```
+
+## 5. Audit: do names follow the people?
+
+The individuals that two patterns share give an external reference for any
+set of names. Pairs sharing most of their people (Jaccard >= 0.5) should
+carry equivalent names; pairs sharing almost no one (Jaccard < 0.1) should
+not. Names are compared by the domains they refer to, so wording, language
+and spelling do not matter:
+
+```{r}
+mmn_label_equivalence("Cardiometabólico (c1)", "Cardiometabolic pattern")
+```
+
+Labels given by the analysts of each method:
+
+```{r}
+experts <- setNames(loxo_expert_labels$label, loxo_expert_labels$pattern_id)
+summary(mmn_audit(loxo_overlap, experts))
+```
+
+Names given by MMnomen (family names):
+
+```{r}
+mmnomen_names <- setNames(res$patterns$family_name_en, res$patterns$pattern_id)
+summary(mmn_audit(loxo_overlap, mmnomen_names))
+```
+
+The overlap table was computed by each centre from a crosswalk of
+combinations of conditions to patterns, with the number of people per
+combination, using `mmn_overlap_crosswalk()`:
+
+```{r}
+toy <- data.frame(combination = c("110", "011", "100", "001"),
+                  n = c(120, 80, 60, 40),
+                  Kmeans = c(1, 2, 1, 2), LCA = c(1, 2, 2, 2))
+mmn_overlap_crosswalk(toy, methods = c("Kmeans", "LCA"), n = "n", group = "W60-69")
+```
+
+## 6. Sensitivity of names to the rules
+
+Rules are explicit, so their influence can be measured. With a dictionary
+that follows ICD-10 chapters strictly, names use the chapter vocabulary, but
+the patterns are grouped into the same families:
+
+```{r}
+res_icd <- mmnomen(cnt, mmn_dictionary_loxo("icd10_chapters"), cfg)
+table(clinical = res$patterns$family, icd10_chapters = res_icd$patterns$family)
+res_icd$families$families[, c("code", "name_en")]
+```
+
+## 7. Starting from individual data
+
+With individual data, counts are computed by `mmn_counts_from_individual()`,
+from hard assignments or from membership probabilities (fuzzy c-means,
+latent class posteriors). Here a cohort is **simulated** from the aggregated
+counts of one group; the people are not real.
+
+```{r}
+sim <- mmn_simulate(cnt, n = 5000, group = "W70-79", method = "LCA", seed = 1)
+cnt_ind <- mmn_counts_from_individual(sim$conditions, sim$cluster, method = "LCA")
+mmnomen(cnt_ind, families = FALSE)
+```
+
+## 8. The guided interface
+
+Every step above can also be run from a local app:
+
+```{r, eval = FALSE}
+run_app()
+```
+
+The app has seven tabs, in the order of this vignette: data, vocabulary
+(with suggested domains for conditions the vocabulary does not cover),
+rules, names, families (with recorded reassignments), audit and export. The
+export includes `reproduce.R`, which rebuilds the same names with the
+functions shown here.

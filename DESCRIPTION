@@ -1,0 +1,29 @@
+Package: MMnomen
+Type: Package
+Title: Naming Multimorbidity Patterns with Explicit Criteria
+Version: 0.1.0
+Authors@R: c(
+    person("Julián", "Librero López", role = c("aut", "cre"),
+           email = "julian.librero@gmail.com"),
+    person("LOXO-MULTIPAP group", role = "ctb"))
+Description: Names multimorbidity patterns obtained by any clustering method
+    with explicit, reproducible rules. Each pattern is characterised by its
+    observed-to-expected (O/E) disease signature, conditions are mapped to a
+    user-supplied vocabulary of clinical domains, and names are composed with an
+    explicit grammar that qualifies multisystem involvement, burden and
+    specificity. Patterns from several methods or strata can be grouped into
+    families, and pattern names can be audited for synonymy (same people,
+    different names) and homonymy (different people, same name) against the
+    individuals the patterns share.
+License: MIT + file LICENSE
+URL: https://github.com/LOXO-MULTIPAP/MMnomen
+BugReports: https://github.com/LOXO-MULTIPAP/MMnomen/issues
+Encoding: UTF-8
+LazyData: true
+Depends: R (>= 4.1.0)
+Imports: stats, utils, cluster
+Suggests: testthat (>= 3.0.0), shiny, bslib, DT, zip, knitr, rmarkdown
+VignetteBuilder: knitr
+Config/testthat/edition: 3
+Roxygen: list(markdown = TRUE)
+RoxygenNote: 7.3.1

@@ -1,0 +1,11 @@
+.Rproj.user
+.Rhistory
+.RData
+.Ruserdata
+*.Rproj
+*.Rcheck/
+*.tar.gz
+.DS_Store
+docs/
+inst/doc
+data-raw/res_loxo.rds
