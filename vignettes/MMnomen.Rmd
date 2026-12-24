@@ -65,40 +65,94 @@ res$families
 
 ## 5. Audit: do names follow the people?
 
-The individuals that two patterns share give an external reference for any
-set of names. Pairs sharing most of their people (Jaccard >= 0.5) should
-carry equivalent names; pairs sharing almost no one (Jaccard < 0.1) should
-not. Names are compared by the domains they refer to, so wording, language
-and spelling do not matter:
+A name is good if it tells readers which people a pattern contains. The audit
+checks this against an external reference that does not depend on anybody's
+opinion: how many people two patterns found by different methods share.
+
+**The reference: shared people.** For each pair of patterns from two methods
+in the same group, the Jaccard index is the number of people in both patterns
+divided by the number of people in either. Pairs are then sorted into three
+zones:
+
+| Zone | Jaccard | What the names should do |
+|---|---|---|
+| Same people | at least 0.5 | be equivalent |
+| Distinct people | below 0.1 | be different |
+| Intermediate | in between | not judged |
+
+**Comparing two names.** Names are compared by the clinical domains they
+refer to, so wording, language and spelling do not matter. Two names are
+*equivalent* when their sets of domains largely coincide, *partial* when
+they share some domain, *different* when they share none, and
+*uninformative* when one of them names no domain at all (e.g. only
+"multisystem"):
 
 ```{r}
 mmn_label_equivalence("Cardiometabólico (c1)", "Cardiometabolic pattern")
+sapply(mmn_read_label(c("Cardiometabólico (c1)", "Cardiometabolic pattern")), paste, collapse = " + ")
 ```
 
-Labels given by the analysts of each method:
+**The two errors.** A *synonymy* is a pair of patterns with the same people
+whose names are not equivalent: readers would think they are different
+groups. A *homonymy* is a pair with distinct people whose names are
+equivalent: readers would think they are the same group.
+
+**How to read the table.** `summary()` crosses the zone (rows) with the
+comparison of the names (columns). Synonymies are everything in the *same
+people* row except the *equivalent* column; homonymies are the *equivalent*
+cell of the *distinct people* row.
+
+Labels given by the analysts of each method, one pattern at a time:
 
 ```{r}
 experts <- setNames(loxo_expert_labels$label, loxo_expert_labels$pattern_id)
 summary(mmn_audit(loxo_overlap, experts))
 ```
 
-Names given by MMnomen (family names):
+Of the 56 pairs with the same people, 28 carried equivalent labels, so there
+are 28 synonymies (18 + 8 + 2); of the 159 pairs with distinct people, 16
+carried equivalent labels: 16 homonymies.
+
+The fair comparison with the experts is MMnomen's name of each pattern, which
+is also built one pattern at a time:
 
 ```{r}
-mmnomen_names <- setNames(res$patterns$family_name_en, res$patterns$pattern_id)
-summary(mmn_audit(loxo_overlap, mmnomen_names))
+pattern_names <- setNames(res$patterns$name_en, res$patterns$pattern_id)
+summary(mmn_audit(loxo_overlap, pattern_names))
 ```
 
-The overlap table was computed by each centre from a crosswalk of
-combinations of conditions to patterns, with the number of people per
-combination, using `mmn_overlap_crosswalk()`:
+Family names add a further layer that the experts did not have: patterns
+with similar signatures across methods and groups share one name. Because
+families are formed by comparing signatures across methods, part of their
+agreement is expected by construction:
+
+```{r}
+family_names <- setNames(res$patterns$family_name_en, res$patterns$pattern_id)
+summary(mmn_audit(loxo_overlap, family_names))
+```
+
+Any other set of names, for instance the labels of a published study, can be
+audited in the same way.
+
+**Where the shared people come from.** Only Navarra had individual data, so
+the other centres could not share people. Each centre computed the overlap
+from a crosswalk: one row per combination of conditions, with the number of
+people who have it and the pattern each method assigned to it. In the toy
+example below, `"110"` means having the first two conditions but not the
+third:
 
 ```{r}
 toy <- data.frame(combination = c("110", "011", "100", "001"),
                   n = c(120, 80, 60, 40),
                   Kmeans = c(1, 2, 1, 2), LCA = c(1, 2, 2, 2))
+toy
 mmn_overlap_crosswalk(toy, methods = c("Kmeans", "LCA"), n = "n", group = "W60-69")
 ```
+
+Pattern 1 of k-means holds combinations `"110"` and `"100"` (120 + 60 = 180
+people); pattern 1 of LCA holds `"110"` (120 people). They share the 120
+people of `"110"`, so Jaccard = 120 / (180 + 120 - 120) = 0.67: the same
+people. Only counts per combination leave each centre, never individuals.
 
 ## 6. Sensitivity of names to the rules
 

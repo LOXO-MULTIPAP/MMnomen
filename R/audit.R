@@ -174,6 +174,10 @@ mmn_overlap_crosswalk <- function(crosswalk, methods, n = NULL, group = "all") {
 #'   different names; when they do not, the pair is a **homonymy**;
 #' * pairs in between are not judged.
 #'
+#' Tracers that MMnomen appends in brackets to repeated names (e.g.
+#' `"Cardiometabolic [HF, AF]"`) are ignored when labels are compared: they
+#' tell two patterns apart, they do not name domains.
+#'
 #' @param overlap Data frame with columns `a`, `b` and `jaccard`, e.g. from
 #'   [mmn_overlap()].
 #' @param labels Named character vector: label of each pattern, named by
@@ -199,7 +203,8 @@ mmn_audit <- function(overlap, labels, dict = mmn_dictionary_loxo(),
   ov$label_a <- unname(labels[ov$a]); ov$label_b <- unname(labels[ov$b])
   ov$zone <- ifelse(ov$jaccard >= same, "same people",
                     ifelse(ov$jaccard < distinct, "distinct people", "intermediate"))
-  ov$equivalence <- mmn_label_equivalence(ov$label_a, ov$label_b, dict, ...)
+  untrace <- function(x) sub("\\s*\\[[^]]*\\]\\s*$", "", x)
+  ov$equivalence <- mmn_label_equivalence(untrace(ov$label_a), untrace(ov$label_b), dict, ...)
   ov$flag <- ifelse(ov$zone == "same people" & ov$equivalence != "equivalent", "synonymy",
                     ifelse(ov$zone == "distinct people" & ov$equivalence == "equivalent",
                            "homonymy", ""))

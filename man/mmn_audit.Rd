@@ -42,6 +42,11 @@ different names; when they do not, the pair is a \strong{homonymy};
 \item pairs in between are not judged.
 }
 }
+\details{
+Tracers that MMnomen appends in brackets to repeated names (e.g.
+\code{"Cardiometabolic [HF, AF]"}) are ignored when labels are compared: they
+tell two patterns apart, they do not name domains.
+}
 \examples{
 labels <- setNames(loxo_expert_labels$label, loxo_expert_labels$pattern_id)
 au <- mmn_audit(loxo_overlap, labels)

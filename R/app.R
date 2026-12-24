@@ -63,7 +63,7 @@ run_app <- function(...) {
 }
 
 # R script that reproduces an export without the app
-.reproduce_script <- function(cfg, has_overrides, has_audit) {
+.reproduce_script <- function(cfg, has_overrides, has_audit, labels = "pattern") {
   args <- vapply(names(cfg), function(n) paste0(n, " = ", paste(deparse(cfg[[n]]), collapse = "")), "")
   c("# Reproduces the names exported from MMnomen::run_app()",
     paste0("# MMnomen ", utils::packageVersion("MMnomen"), ", exported ", format(Sys.time(), "%Y-%m-%d %H:%M")),
@@ -78,27 +78,110 @@ run_app <- function(...) {
     "res",
     "res$families",
     if (has_audit) c("overlap <- read.csv(\"overlap.csv\", stringsAsFactors = FALSE)",
-                     "summary(mmn_audit(overlap, setNames(res$patterns$family_name_en, res$patterns$pattern_id), dict))")
+                     switch(labels,
+                       pattern = "lab <- setNames(res$patterns$name_en, res$patterns$pattern_id)",
+                       family = "lab <- setNames(res$patterns$family_name_en, res$patterns$pattern_id)",
+                       file = c("l <- read.csv(\"audited_labels.csv\", stringsAsFactors = FALSE)",
+                                "lab <- setNames(l$label, l$pattern_id)")),
+                     "summary(mmn_audit(overlap, lab, dict))")
     else NULL)
+}
+
+# Definitions shown when hovering over a term in the app (see also
+# Supplementary Table S1 of the article).
+.app_glossary <- function() list(
+  src = "Aggregated counts: one row per pattern and condition with N, n_k, n_d and n_dk. Individual data: one row per person, or per combination of conditions with its number of people, and one column per clustering method with the pattern assigned.",
+  dict_src = "The vocabulary maps each condition to one clinical domain and gives the terms used in names. It is an input: use the case-study vocabulary or your own.",
+  oe_core = "O/E = prevalence of the condition in the pattern / prevalence in its reference population. A core condition has O/E at least this value, prevalence at least the core minimum, and a lower confidence limit above 1.",
+  prev_core = "Minimum share of the pattern's people with the condition for it to be a core condition (0.05 = 5%).",
+  oe_weak = "A secondary condition has O/E between this value and the core minimum, prevalence at least the secondary minimum, and a lower confidence limit above 1.",
+  prev_weak = "Minimum prevalence in the pattern for a secondary condition (0.10 = 10%).",
+  ci_level = "Confidence level of the interval of O/E, exp(log O/E \u00b1 z / \u221an_dk). Its lower limit must exceed 1.",
+  cum_mass = "Each signature condition adds its log2 O/E to its domain. Domains are named from the heaviest down until their share of the total weight reaches this value.",
+  max_domains = "Maximum number of domains (or compound terms) in a name.",
+  multi_hill = "Hill number = effective number of domains over which the weight is spread. When it reaches this value the name adds 'multisystem': the pattern draws on more domains than a name can list.",
+  burden_hi = "Relative burden = mean number of conditions in the pattern / in its reference population. At or above this value the name starts with 'High-burden'.",
+  burden_lo = "At or below this relative burden the name starts with 'Low-burden'.",
+  fam_cos = "Patterns are compared by the cosine of their signature profiles: which conditions are elevated and in what proportion, not how large the ratios are. Families are formed by average-linkage clustering cut at this similarity.",
+  core_silhouette = "Silhouette = how much better a pattern fits its family than the nearest other family (\u22121 to 1). Members at or above this value are core members, and only core members shape the family name.",
+  ov_src = "People shared by two patterns of different methods in the same group, summarised by the Jaccard index: people in both / people in either.",
+  lab_src = "Pattern names are built one pattern at a time, as experts label them: the fair comparison with expert labels. Family names give one name to similar patterns across methods and groups.",
+  same = "Pairs sharing at least this Jaccard index describe the same people and should carry equivalent names; when they do not, the pair is a synonymy.",
+  distinct = "Pairs below this Jaccard index describe different people and should carry different names; when their names are equivalent, the pair is a homonymy.",
+  group = "Reference population in which the clustering was run (e.g. a sex\u2013age group). Expected values refer to it.",
+  method = "Clustering method that produced the pattern.",
+  cluster = "Number of the cluster within its method and group.",
+  condition = "Chronic condition, as named in the data.",
+  N = "People in the reference population.",
+  n_k = "People in the pattern.",
+  n_d = "People with the condition in the reference population.",
+  n_dk = "People with the condition in the pattern.",
+  pattern_id = "Identifier of the pattern: group|method|cluster.",
+  domain = "Clinical domain of the vocabulary.",
+  term_en = "Term used for the domain in names.",
+  label_en = "Short label of the condition.",
+  in_your_data = "Whether the condition appears in the data loaded.",
+  share = "Share of the reference population in the pattern (%).",
+  specificity = "Specific: at least one core condition. Low specificity: secondary conditions only. Non-specific: no condition clearly over-represented.",
+  name = "Name built by the grammar for this pattern alone. Tracers in brackets are added only when two patterns of the same group get the same name.",
+  family = "Family number. Family 0 holds the non-specific patterns.",
+  family_name = "Name of the family, built with the same grammar from the centroid of its core members.",
+  code = "Family code: MF00, MF01... for families found in several groups or methods; PS-01... for singular patterns.",
+  tier = "Common: in every group and method. Partial: in at least two groups or methods. Singular: one pattern.",
+  n_patterns = "Patterns in the family under the rules.",
+  n_final = "Patterns in the family after reassignments.",
+  n_groups = "Reference populations in which the family appears.",
+  n_methods = "Methods in which the family appears.",
+  signature = "Conditions that define the family, by relevance.",
+  a = "First pattern of the pair.", b = "Second pattern of the pair.",
+  jaccard = "People in both patterns / people in either (0 = nobody shared, 1 = the same people).",
+  zone = "Same people (Jaccard \u2265 upper threshold), distinct people (< lower threshold) or intermediate (not judged).",
+  label_a = "Name of the first pattern.", label_b = "Name of the second pattern.",
+  equivalence = "Comparison of the domains the two names refer to: equivalent, partial (some domain shared), different (none shared) or uninformative (a name with no domain).",
+  flag = "Synonymy: same people, names not equivalent. Homonymy: different people, equivalent names."
+)
+
+# A label followed by an (i) icon that shows its definition on hover
+.tip <- function(label, key) {
+  txt <- .app_glossary()[[key]]
+  if (is.null(txt)) return(label)
+  shiny::tags$span(label, " ", bslib::tooltip(
+    shiny::tags$span(class = "text-primary", style = "cursor: help;", "\u24d8"), txt, placement = "right"))
+}
+
+# A DT table whose column headers show their definition on hover
+.dt <- function(x, colnames = names(x), keys = names(x), ...) {
+  g <- .app_glossary()
+  th <- lapply(seq_along(colnames), function(i) {
+    t <- g[[keys[i]]]
+    if (is.null(t)) shiny::tags$th(colnames[i])
+    else shiny::tags$th(title = t, style = "cursor: help; text-decoration: underline dotted;", colnames[i])
+  })
+  DT::datatable(x, rownames = FALSE, container = shiny::tags$table(class = "display",
+                shiny::tags$thead(shiny::tags$tr(th))), ...)
 }
 
 # ---------------------------------------------------------------------------
 
 .app_ui <- function() {
   s <- shiny::tags
-  num <- function(id, label, value, step) shiny::numericInput(id, label, value, step = step, width = "100%")
+  num <- function(id, label, value, step) shiny::numericInput(id, .tip(label, id), value, step = step, width = "100%")
   bslib::page_navbar(
     id = "main",
     title = "MMnomen",
     fillable = FALSE,
-    header = shiny::tags$style(shiny::HTML(
-      "#explain, #audit_sum { font-size: 12px; white-space: pre; overflow-x: auto; max-height: 640px; }")),
+    header = shiny::tagList(
+      shiny::tags$style(shiny::HTML(
+        "#explain, #audit_sum { font-size: 12px; white-space: pre; overflow-x: auto; max-height: 640px; }")),
+      s$div(style = "display: flex; gap: 14px; align-items: center; padding: 8px 16px; border-bottom: 1px solid #e5e5e5;",
+            shiny::actionButton("run", "Name the patterns", class = "btn-primary btn-sm"),
+            shiny::uiOutput("status_text", inline = TRUE))),
     theme = bslib::bs_theme(version = 5, preset = "shiny"),
     window_title = "MMnomen \u00b7 naming multimorbidity patterns",
     bslib::nav_panel("1 Data",
       bslib::layout_sidebar(
         sidebar = bslib::sidebar(width = 340,
-          shiny::radioButtons("src", "Source", c(
+          shiny::radioButtons("src", .tip("Source", "src"), c(
             "Example: LOXO-MULTIPAP (aggregated)" = "demo",
             "Aggregated counts (CSV)" = "agg",
             "One row per person or per combination (CSV)" = "ind")),
@@ -117,7 +200,7 @@ run_app <- function(...) {
     bslib::nav_panel("2 Vocabulary",
       bslib::layout_sidebar(
         sidebar = bslib::sidebar(width = 340,
-          shiny::radioButtons("dict_src", "Vocabulary", c(
+          shiny::radioButtons("dict_src", .tip("Vocabulary", "dict_src"), c(
             "LOXO clinical domains (56 conditions, 14 domains)" = "clinical",
             "ICD-10 chapters" = "icd10_chapters",
             "My own (CSV files)" = "custom")),
@@ -142,13 +225,14 @@ run_app <- function(...) {
         bslib::card(bslib::card_header("Families"),
           num("fam_cos", "Minimum cosine similarity", 0.5, 0.05), num("core_silhouette", "Core member: minimum silhouette", 0.25, 0.05),
           s$p(class = "small text-muted", "Change a rule rather than individual results whenever you can: a rule applies to every pattern."),
-          shiny::actionButton("run", "Name the patterns", class = "btn-primary btn-lg")))),
+          s$p(class = "small", "Hover over \u24d8 for the definition of each rule. After changing a rule, press ",
+              s$b("Name the patterns"), " at the top of the page.")))),
     bslib::nav_panel("4 Names",
       bslib::layout_columns(col_widths = c(7, 5),
-        bslib::card(bslib::card_header("Patterns (select a row to see how its name was built)"), DT::DTOutput("names_tbl")),
+        bslib::card(bslib::card_header("Patterns (select a row to see how its name was built)"), shiny::uiOutput("names_note"), DT::DTOutput("names_tbl")),
         bslib::card(bslib::card_header("How the name was built"), shiny::verbatimTextOutput("explain")))),
     bslib::nav_panel("5 Families",
-      bslib::card(bslib::card_header("Families"), DT::DTOutput("fam_tbl")),
+      bslib::card(bslib::card_header("Families"), shiny::uiOutput("fam_note"), DT::DTOutput("fam_tbl")),
       bslib::card(bslib::card_header("Reassign a pattern (exceptions only; codes and names stay rule-based)"),
         bslib::layout_columns(col_widths = c(4, 2, 4, 2),
           shiny::selectInput("ov_pattern", "Pattern", NULL), shiny::selectInput("ov_family", "To family", NULL),
@@ -158,16 +242,28 @@ run_app <- function(...) {
     bslib::nav_panel("6 Audit",
       bslib::layout_sidebar(
         sidebar = bslib::sidebar(width = 340,
-          shiny::radioButtons("ov_src", "People shared by patterns",
+          shiny::radioButtons("ov_src", .tip("People shared by patterns", "ov_src"),
                               c("From the data loaded (two or more methods)" = "data", "Upload overlap CSV" = "file")),
           shiny::conditionalPanel("input.ov_src == 'file'",
             shiny::fileInput("ov_file", "Columns a, b, jaccard (pattern ids as group|method|cluster)", accept = ".csv")),
-          shiny::radioButtons("lab_src", "Names to audit", c("MMnomen family names" = "family",
-                              "MMnomen pattern names" = "pattern", "My labels (CSV: pattern_id, label)" = "file")),
+          shiny::radioButtons("lab_src", .tip("Names to audit", "lab_src"), c("MMnomen pattern names" = "pattern",
+                              "MMnomen family names" = "family", "My labels (CSV: pattern_id, label)" = "file")),
           shiny::conditionalPanel("input.lab_src == 'file'", shiny::fileInput("lab_file", NULL, accept = ".csv")),
           num("same", "Same people: Jaccard \u2265", 0.5, 0.05), num("distinct", "Distinct people: Jaccard <", 0.1, 0.05)),
-        bslib::card(bslib::card_header("Do names follow the people?"), shiny::verbatimTextOutput("audit_sum"),
-                    DT::DTOutput("audit_tbl")))),
+        bslib::card(bslib::card_header("How to read the audit"),
+          s$p("Each pair is two patterns found by different methods in the same group. ",
+              s$b("Jaccard"), " = people in both patterns / people in either. Pairs are sorted into zones:"),
+          s$ul(s$li(s$b("Same people"), " (Jaccard \u2265 upper threshold): their names should be equivalent. If not, the pair is a ",
+                    s$b("synonymy"), ": readers would think they are different groups."),
+               s$li(s$b("Distinct people"), " (Jaccard < lower threshold): their names should differ. If they are equivalent, the pair is a ",
+                    s$b("homonymy"), ": readers would think they are the same group."),
+               s$li(s$b("Intermediate"), ": not judged.")),
+          s$p("Names are compared by the clinical domains they refer to, so wording and language do not matter. ",
+              "In the summary, rows are zones and columns compare the names: synonymies are the ", s$em("same people"),
+              " row outside the ", s$em("equivalent"), " column; homonymies are the ", s$em("equivalent"),
+              " cell of the ", s$em("distinct people"), " row.")),
+        bslib::card(bslib::card_header("Do names follow the people?"), shiny::uiOutput("audit_note"),
+                    shiny::verbatimTextOutput("audit_sum"), DT::DTOutput("audit_tbl")))),
     bslib::nav_panel("7 Export",
       bslib::card(bslib::card_header("Export"),
         s$p("A zip file with the names, families, signatures, vocabulary, rules, reassignments and audit, plus ",
@@ -180,7 +276,7 @@ run_app <- function(...) {
 }
 
 .app_server <- function(input, output, session) {
-  rv <- shiny::reactiveValues(counts = NULL, overlap = NULL, res = NULL, overrides = NULL, mapping = NULL)
+  rv <- shiny::reactiveValues(counts = NULL, overlap = NULL, res = NULL, overrides = NULL, mapping = NULL, last = NULL)
   csv <- function(f) utils::read.csv(f$datapath, sep = input$sep, stringsAsFactors = FALSE, check.names = FALSE)
   raw <- shiny::reactive({ shiny::req(input$file); csv(input$file) })
 
@@ -231,7 +327,10 @@ run_app <- function(...) {
     }, error = function(e) { shiny::showNotification(conditionMessage(e), type = "error", duration = 10); NULL })
     if (is.null(out)) return()
     rv$counts <- out$counts; rv$overlap <- out$overlap; rv$res <- NULL; rv$overrides <- NULL
-    shiny::showNotification("Data loaded. Next: check the vocabulary.", type = "message")
+    run_naming()
+    shiny::showNotification(paste("Data loaded and patterns named with the current vocabulary and rules.",
+                                  "Review the vocabulary (tab 2) and rules (tab 3); after any change, press Name the patterns."),
+                            type = "message", duration = 8)
   })
 
   output$data_summary <- shiny::renderUI({
@@ -245,8 +344,7 @@ run_app <- function(...) {
   })
   output$data_preview <- DT::renderDT({
     shiny::req(rv$counts)
-    DT::datatable(utils::head(as.data.frame(unclass(rv$counts)), 500), rownames = FALSE,
-                  options = list(pageLength = 8, scrollX = TRUE))
+    .dt(utils::head(as.data.frame(unclass(rv$counts)), 500), options = list(pageLength = 8, scrollX = TRUE))
   })
 
   base_dict <- shiny::reactive({
@@ -288,7 +386,7 @@ run_app <- function(...) {
     x <- merge(d$conditions[c("condition", "label_en", "domain")], d$domains[c("domain", "term_en")], by = "domain")
     x <- x[order(x$domain, x$condition), c("domain", "term_en", "condition", "label_en")]
     if (!is.null(rv$counts)) x$in_your_data <- ifelse(x$condition %in% rv$counts$condition, "yes", "")
-    DT::datatable(x, rownames = FALSE, options = list(pageLength = 10, scrollX = TRUE))
+    .dt(x, options = list(pageLength = 10, scrollX = TRUE))
   })
 
   cfg <- shiny::reactive(mmn_config(
@@ -297,8 +395,12 @@ run_app <- function(...) {
     multi_hill = input$multi_hill, burden_hi = input$burden_hi, burden_lo = input$burden_lo,
     fam_cos = input$fam_cos, core_silhouette = input$core_silhouette))
 
+  run_inputs <- shiny::reactive(list(cfg(), dict()$conditions, dict()$domains, rv$overrides))
   run_naming <- function() {
-    shiny::req(rv$counts)
+    if (is.null(rv$counts)) {
+      shiny::showNotification("Load data first (tab 1).", type = "warning"); return(invisible())
+    }
+    rv$last <- shiny::isolate(run_inputs())
     rv$res <- tryCatch(
       shiny::withProgress(message = "Naming patterns", {
         suppressWarnings(mmnomen(rv$counts, dict(), cfg(), overrides = rv$overrides, unmapped = "drop"))
@@ -307,16 +409,35 @@ run_app <- function(...) {
   }
   shiny::observeEvent(input$run, {
     run_naming()
-    if (!is.null(rv$res)) bslib::nav_select("main", "4 Names", session)
+    if (!is.null(rv$res)) {
+      shiny::showNotification("Patterns named with the current vocabulary and rules.", type = "message")
+      if (input$main %in% c("1 Data", "2 Vocabulary", "3 Rules")) bslib::nav_select("main", "4 Names", session)
+    }
   })
+
+  output$status_text <- shiny::renderUI({
+    s <- shiny::tags
+    if (is.null(rv$counts)) return(s$span(class = "text-muted", "Step 1: choose a source in tab 1 and press \u201cUse these data\u201d."))
+    if (is.null(rv$res)) return(s$span(class = "text-warning", "Data loaded but not named: press \u201cName the patterns\u201d."))
+    if (!identical(rv$last, run_inputs()))
+      return(s$span(style = "color: #b35c00; font-weight: 600;",
+                    "The vocabulary or rules changed since the last run: press \u201cName the patterns\u201d to update the results."))
+    p <- rv$res$patterns
+    s$span(style = "color: #2e7d32;", sprintf("Results up to date: %d patterns, %d families.",
+                                              nrow(p), nrow(rv$res$families$families)))
+  })
+  empty_note <- function() shiny::renderUI(if (is.null(rv$res)) shiny::tags$p(class = "text-muted",
+    "No results yet. Load data in tab 1 (patterns are named automatically), or press \u201cName the patterns\u201d at the top."))
+  output$names_note <- empty_note(); output$fam_note <- empty_note(); output$audit_note <- empty_note()
 
   pat_tbl <- shiny::reactive({
     shiny::req(rv$res); p <- rv$res$patterns
     data.frame(pattern = p$pattern_id, share = round(100 * p$share, 1), specificity = p$specificity,
                name = p$name_en, family = p$family, family_name = p$family_name_en, stringsAsFactors = FALSE)
   })
-  output$names_tbl <- DT::renderDT(DT::datatable(pat_tbl(), rownames = FALSE, selection = "single",
+  output$names_tbl <- DT::renderDT(.dt(pat_tbl(), selection = "single",
     colnames = c("Pattern", "% of group", "Specificity", "Name", "Family", "Family name"),
+    keys = c("pattern_id", "share", "specificity", "name", "family", "family_name"),
     options = list(pageLength = 12, scrollX = TRUE)))
   output$explain <- shiny::renderText({
     shiny::req(rv$res); i <- input$names_tbl_rows_selected
@@ -327,7 +448,7 @@ run_app <- function(...) {
   output$fam_tbl <- DT::renderDT({
     shiny::req(rv$res); f <- rv$res$families$families
     cols <- intersect(c("code", "tier", "n_patterns", "n_final", "n_groups", "n_methods", "name_en", "signature"), names(f))
-    DT::datatable(f[cols], rownames = FALSE, options = list(dom = "t", pageLength = 50, scrollX = TRUE))
+    .dt(f[cols], keys = sub("^name_en$", "family_name", cols), options = list(dom = "t", pageLength = 50, scrollX = TRUE))
   })
   shiny::observe({
     shiny::req(rv$res)
@@ -359,7 +480,7 @@ run_app <- function(...) {
     p <- rv$res$patterns
     lab <- switch(input$lab_src,
       family = stats::setNames(p$family_name_en, p$pattern_id),
-      pattern = stats::setNames(sub(" \\[.*\\]$", "", p$name_en), p$pattern_id),
+      pattern = stats::setNames(p$name_en, p$pattern_id),
       file = { shiny::req(input$lab_file); l <- utils::read.csv(input$lab_file$datapath, stringsAsFactors = FALSE)
                stats::setNames(l$label, l$pattern_id) })
     tryCatch(mmn_audit(ov, lab, dict(), same = input$same, distinct = input$distinct),
@@ -369,8 +490,8 @@ run_app <- function(...) {
   output$audit_tbl <- DT::renderDT({
     a <- as.data.frame(unclass(audit()))
     a$jaccard <- round(a$jaccard, 3)
-    DT::datatable(a[c("a", "b", "jaccard", "zone", "label_a", "label_b", "equivalence", "flag")], rownames = FALSE,
-                  options = list(pageLength = 10, scrollX = TRUE))
+    .dt(a[c("a", "b", "jaccard", "zone", "label_a", "label_b", "equivalence", "flag")],
+        options = list(pageLength = 10, scrollX = TRUE))
   })
 
   output$export <- shiny::downloadHandler(
@@ -395,8 +516,10 @@ run_app <- function(...) {
         ov <- if (input$ov_src == "file") utils::read.csv(input$ov_file$datapath, stringsAsFactors = FALSE) else rv$overlap
         w(ov, "overlap.csv")
         a <- try(audit(), silent = TRUE); if (!inherits(a, "try-error")) w(as.data.frame(unclass(a)), "audit_pairs.csv")
+        if (input$lab_src == "file" && !is.null(input$lab_file))
+          w(utils::read.csv(input$lab_file$datapath, stringsAsFactors = FALSE), "audited_labels.csv")
       }
-      writeLines(.reproduce_script(unclass(cfg()), !is.null(rv$overrides), has_audit), file.path(tmp, "reproduce.R"))
+      writeLines(.reproduce_script(unclass(cfg()), !is.null(rv$overrides), has_audit, input$lab_src), file.path(tmp, "reproduce.R"))
       zip::zipr(file, list.files(tmp, full.names = TRUE))
     })
 }
