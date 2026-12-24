@@ -192,3 +192,33 @@ test_that("a signature table with sizes and burden recovers the pattern names", 
   r2 <- mmnomen(c2, families = FALSE)$patterns
   expect_equal(r2$name_en[match(ref$pattern_id, r2$pattern_id)], ref$name_en)
 })
+
+test_that("transitions and stability reproduce the single-method example", {
+  cnt <- mmn_counts(loxo_lca_k$counts, group = "group", method = "method")
+  res <- mmnomen(cnt)
+  lab <- setNames(res$patterns$name_en, res$patterns$pattern_id)
+  ov <- loxo_lca_k$overlap[loxo_lca_k$overlap$comparison != "k3 vs loxo", ]
+  tr <- mmn_transitions(ov, lab)
+  expect_s3_class(tr, "mmn_transitions")
+  expect_equal(sum(tr$name == "renamed"), 2)
+  expect_true(all(tr$change[tr$a == "M60-69|MMLCA_k3|3"] == "split"))
+  st <- mmn_stability(loxo_lca_k$bootstrap, lab)
+  expect_equal(st$pct_matched, c(100, 100, 100))
+  expect_equal(st$pct_same_name, c(90, 95, 100))
+  # the 3-class solution reproduces the original LOXO-MULTIPAP names
+  au <- mmn_audit(loxo_lca_k$overlap[loxo_lca_k$overlap$comparison == "k3 vs loxo", ], lab)
+  expect_equal(sum(au$zone == "same people" & au$equivalence == "equivalent"), 3)
+})
+
+test_that("bootstrap matches of the reference itself give full stability", {
+  cnt <- mmn_counts(loxo_counts, group = "group", method = "method")
+  sim <- mmn_simulate(cnt, n = 2000, group = "W70-79", method = "LCA", seed = 3)
+  m <- mmn_bootstrap_matches(sim$conditions, sim$cluster, cbind(sim$cluster, sim$cluster),
+                             group = "W70-79", method = "LCA")
+  expect_equal(nrow(m), 2 * length(unique(sim$cluster)))
+  expect_true(all(m$jaccard == 1))
+  ref <- mmnomen(mmn_counts_from_individual(sim$conditions, sim$cluster, rep("W70-79", 2000),
+                                            method = "LCA"), families = FALSE)
+  st <- mmn_stability(m, setNames(ref$patterns$name_en, ref$patterns$pattern_id))
+  expect_true(all(st$pct_same_name == 100))
+})

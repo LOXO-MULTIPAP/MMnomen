@@ -203,8 +203,7 @@ mmn_audit <- function(overlap, labels, dict = mmn_dictionary_loxo(),
   ov$label_a <- unname(labels[ov$a]); ov$label_b <- unname(labels[ov$b])
   ov$zone <- ifelse(ov$jaccard >= same, "same people",
                     ifelse(ov$jaccard < distinct, "distinct people", "intermediate"))
-  untrace <- function(x) sub("\\s*\\[[^]]*\\]\\s*$", "", x)
-  ov$equivalence <- mmn_label_equivalence(untrace(ov$label_a), untrace(ov$label_b), dict, ...)
+  ov$equivalence <- mmn_label_equivalence(.untrace(ov$label_a), .untrace(ov$label_b), dict, ...)
   ov$flag <- ifelse(ov$zone == "same people" & ov$equivalence != "equivalent", "synonymy",
                     ifelse(ov$zone == "distinct people" & ov$equivalence == "equivalent",
                            "homonymy", ""))

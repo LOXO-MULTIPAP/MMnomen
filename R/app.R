@@ -138,7 +138,14 @@ run_app <- function(...) {
   zone = "Same people (Jaccard \u2265 upper threshold), distinct people (< lower threshold) or intermediate (not judged).",
   label_a = "Name of the first pattern.", label_b = "Name of the second pattern.",
   equivalence = "Comparison of the domains the two names refer to: equivalent, partial (some domain shared), different (none shared) or uninformative (a name with no domain).",
-  flag = "Synonymy: same people, names not equivalent. Homonymy: different people, equivalent names."
+  flag = "Synonymy: same people, names not equivalent. Homonymy: different people, equivalent names.",
+  nested = "Tick when the patterns are solutions of one method with different numbers of classes (e.g. LCA with 3, 4 and 5 classes, loaded as methods LCA_k3, LCA_k4...). The audit then shows what happens to each class when classes are added. Use pattern names: classes into which a class splits often share its family name.",
+  name_a = "Name of the class in the solution with fewer classes.",
+  name_b = "Name of the class that receives its people.",
+  n_shared = "People in both classes.",
+  share_of_a = "Share of the people of the first class that go to this class.",
+  change = "Kept: the main destination holds the same people (Jaccard \u2265 upper threshold). Split: its people divide between two or more classes. Dispersed: neither.",
+  tr_name = "For a kept class: same name, or renamed (same people, different name: a synonymy)."
 )
 
 # A label followed by an (i) icon that shows its definition on hover
@@ -182,10 +189,11 @@ run_app <- function(...) {
       bslib::layout_sidebar(
         sidebar = bslib::sidebar(width = 340,
           shiny::radioButtons("src", .tip("Source", "src"), c(
-            "Example: LOXO-MULTIPAP (aggregated)" = "demo",
+            "Example: LOXO-MULTIPAP, three methods (aggregated)" = "demo",
+            "Example: one method, 3 to 5 latent classes (aggregated)" = "demo_k",
             "Aggregated counts (CSV)" = "agg",
             "One row per person or per combination (CSV)" = "ind")),
-          shiny::conditionalPanel("input.src != 'demo'",
+          shiny::conditionalPanel("input.src != 'demo' && input.src != 'demo_k'",
             shiny::fileInput("file", "CSV file", accept = ".csv"),
             shiny::selectInput("sep", "Separator", c("Comma" = ",", "Semicolon" = ";", "Tab" = "\t"))),
           shiny::conditionalPanel("input.src == 'agg'",
@@ -249,7 +257,8 @@ run_app <- function(...) {
           shiny::radioButtons("lab_src", .tip("Names to audit", "lab_src"), c("MMnomen pattern names" = "pattern",
                               "MMnomen family names" = "family", "My labels (CSV: pattern_id, label)" = "file")),
           shiny::conditionalPanel("input.lab_src == 'file'", shiny::fileInput("lab_file", NULL, accept = ".csv")),
-          num("same", "Same people: Jaccard \u2265", 0.5, 0.05), num("distinct", "Distinct people: Jaccard <", 0.1, 0.05)),
+          num("same", "Same people: Jaccard \u2265", 0.5, 0.05), num("distinct", "Distinct people: Jaccard <", 0.1, 0.05),
+          shiny::checkboxInput("nested", .tip("Solutions of one method with different numbers of classes", "nested"), FALSE)),
         bslib::card(bslib::card_header("How to read the audit"),
           s$p("Each pair is two patterns found by different methods in the same group. ",
               s$b("Jaccard"), " = people in both patterns / people in either. Pairs are sorted into zones:"),
@@ -262,6 +271,13 @@ run_app <- function(...) {
               "In the summary, rows are zones and columns compare the names: synonymies are the ", s$em("same people"),
               " row outside the ", s$em("equivalent"), " column; homonymies are the ", s$em("equivalent"),
               " cell of the ", s$em("distinct people"), " row.")),
+        shiny::conditionalPanel("input.nested",
+          bslib::card(bslib::card_header("What happens to each class when classes are added"),
+            s$p(class = "small", "For each class of the solution with fewer classes, the classes that receive at least 10% of its people. ",
+                s$b("Kept"), ": its main destination holds the same people. ", s$b("Split"), ": its people divide between two or more classes. ",
+                "A kept class whose name changes is ", s$b("renamed"), " (a synonymy). Pattern names are used: classes into which a class splits ",
+                "often share its family name."),
+            DT::DTOutput("trans_tbl"))),
         bslib::card(bslib::card_header("Do names follow the people?"), shiny::uiOutput("audit_note"),
                     shiny::verbatimTextOutput("audit_sum"), DT::DTOutput("audit_tbl")))),
     bslib::nav_panel("7 Export",
@@ -304,6 +320,10 @@ run_app <- function(...) {
       if (input$src == "demo") {
         env <- new.env(); utils::data("loxo_counts", "loxo_overlap", package = "MMnomen", envir = env)
         list(counts = mmn_counts(env$loxo_counts, group = "group", method = "method"), overlap = env$loxo_overlap)
+      } else if (input$src == "demo_k") {
+        env <- new.env(); utils::data("loxo_lca_k", package = "MMnomen", envir = env)
+        list(counts = mmn_counts(env$loxo_lca_k$counts, group = "group", method = "method"),
+             overlap = env$loxo_lca_k$overlap)
       } else if (input$src == "agg") {
         x <- raw(); opt <- function(v) if (identical(v, "(none)")) NULL else v
         list(counts = mmn_counts(x, cluster = input$c_cluster, condition = input$c_condition, N = input$c_N,
@@ -327,6 +347,8 @@ run_app <- function(...) {
     }, error = function(e) { shiny::showNotification(conditionMessage(e), type = "error", duration = 10); NULL })
     if (is.null(out)) return()
     rv$counts <- out$counts; rv$overlap <- out$overlap; rv$res <- NULL; rv$overrides <- NULL
+    shiny::updateCheckboxInput(session, "nested", value = input$src == "demo_k")
+    if (input$src == "demo_k") shiny::updateRadioButtons(session, "lab_src", selected = "pattern")
     run_naming()
     shiny::showNotification(paste("Data loaded and patterns named with the current vocabulary and rules.",
                                   "Review the vocabulary (tab 2) and rules (tab 3); after any change, press Name the patterns."),
@@ -494,6 +516,28 @@ run_app <- function(...) {
         options = list(pageLength = 10, scrollX = TRUE))
   })
 
+  transitions <- shiny::reactive({
+    shiny::req(rv$res, isTRUE(input$nested))
+    ov <- if (input$ov_src == "file") { shiny::req(input$ov_file); utils::read.csv(input$ov_file$datapath, stringsAsFactors = FALSE) } else rv$overlap
+    shiny::validate(shiny::need(!is.null(ov) && all(c("n_a", "n_b", "n_shared") %in% names(ov)),
+                                "Transitions need n_a, n_b and n_shared in the overlap table."))
+    # orient every pair so that `a` belongs to the solution with fewer classes
+    p <- rv$res$patterns; k <- tapply(p$cluster, paste(p$group, p$method), function(x) length(unique(x)))
+    ka <- k[paste(p$group, p$method)[match(ov$a, p$pattern_id)]]; kb <- k[paste(p$group, p$method)[match(ov$b, p$pattern_id)]]
+    sw <- !is.na(ka) & !is.na(kb) & ka > kb
+    if (any(sw)) { tmp <- ov$a[sw]; ov$a[sw] <- ov$b[sw]; ov$b[sw] <- tmp
+                   tmp <- ov$n_a[sw]; ov$n_a[sw] <- ov$n_b[sw]; ov$n_b[sw] <- tmp }
+    mmn_transitions(ov, stats::setNames(p$name_en, p$pattern_id), dict(), same = input$same)
+  })
+  output$trans_tbl <- DT::renderDT({
+    tr <- as.data.frame(unclass(transitions()), stringsAsFactors = FALSE)
+    tr$share_of_a <- round(100 * tr$share_of_a); tr$jaccard <- round(tr$jaccard, 2)
+    tr$name_a <- .untrace(tr$name_a); tr$name_b <- .untrace(tr$name_b)
+    cols <- c(intersect("comparison", names(tr)), "a", "name_a", "b", "name_b", "share_of_a", "jaccard", "change", "name")
+    .dt(tr[cols], colnames = sub("^share_of_a$", "% of a", cols), keys = sub("^name$", "tr_name", cols),
+        options = list(pageLength = 15, scrollX = TRUE))
+  })
+
   output$export <- shiny::downloadHandler(
     filename = function() paste0("mmnomen_results_", format(Sys.Date()), ".zip"),
     content = function(file) {
@@ -516,6 +560,10 @@ run_app <- function(...) {
         ov <- if (input$ov_src == "file") utils::read.csv(input$ov_file$datapath, stringsAsFactors = FALSE) else rv$overlap
         w(ov, "overlap.csv")
         a <- try(audit(), silent = TRUE); if (!inherits(a, "try-error")) w(as.data.frame(unclass(a)), "audit_pairs.csv")
+        if (isTRUE(input$nested)) {
+          tr <- try(transitions(), silent = TRUE)
+          if (!inherits(tr, "try-error")) w(as.data.frame(unclass(tr)), "transitions.csv")
+        }
         if (input$lab_src == "file" && !is.null(input$lab_file))
           w(utils::read.csv(input$lab_file$datapath, stringsAsFactors = FALSE), "audited_labels.csv")
       }

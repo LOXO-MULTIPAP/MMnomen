@@ -179,7 +179,93 @@ cnt_ind <- mmn_counts_from_individual(sim$conditions, sim$cluster, method = "LCA
 mmnomen(cnt_ind, families = FALSE)
 ```
 
-## 8. The guided interface
+## 8. One method, several numbers of classes
+
+Most studies use a single clustering method and must choose how many
+patterns to keep. The same rules can name every candidate solution, and the
+people that classes share show what changes when a class is added: which
+classes keep their people and their name, which split, and whether a name
+changes although the people do not. Resampling (bootstrap) then shows whether
+a name is as stable as the group of people it describes.
+
+`loxo_lca_k` holds the aggregated results of such an analysis: latent class
+models fitted with the R package [MMLCA](https://github.com/ARCbiostat/MMLCA)
+with 3, 4 and 5 classes in men aged 60-69, the original LOXO-MULTIPAP
+3-class solution, and 20 bootstrap refits of the 3-class model.
+
+```{r}
+cnt_k <- mmn_counts(loxo_lca_k$counts, group = "group", method = "method")
+res_k <- mmnomen(cnt_k)
+lab_k <- setNames(res_k$patterns$name_en, res_k$patterns$pattern_id)
+res_k$patterns[, c("pattern_id", "share", "name_en")]
+```
+
+The 3-class model reproduces the original LOXO-MULTIPAP solution, with the
+same names:
+
+```{r}
+ov_k <- loxo_lca_k$overlap
+summary(mmn_audit(ov_k[ov_k$comparison == "k3 vs loxo", ], lab_k))
+```
+
+What happens when a class is added. For each class, the table lists the
+classes that receive at least 10% of its people. A class is *kept* when its
+main destination holds the same people (Jaccard at least 0.5), and *split*
+when its people divide between two or more classes; a kept class whose name
+changes is *renamed*, a synonymy:
+
+```{r}
+mmn_transitions(ov_k[ov_k$comparison != "k3 vs loxo", ], lab_k)
+```
+
+From 3 to 4 classes the high-burden class splits into a cardiovascular and a
+digestive-musculoskeletal class, and the endocrine-metabolic class keeps its
+people but becomes non-specific: its diabetes signal falls below the
+threshold. From 4 to 5 classes the allergy class splits, and its larger part
+is renamed.
+
+Use pattern names here, not family names. Families recognise the same group
+found by different methods; the classes into which a class splits often keep
+part of its signature and fall in its family, so they would share a family
+name although they hold different people.
+
+Stability of the names across 20 bootstrap refits of the 3-class model: the
+share of refits in which each class reappears (Jaccard at least 0.5 with its
+best match), and in which it reappears with an equivalent name:
+
+```{r}
+mmn_stability(loxo_lca_k$bootstrap, lab_k)
+```
+
+The table used by `mmn_stability()` has, for each replicate and reference
+class, the Jaccard index with its best match in the replicate and the MMnomen
+name of that match. `mmn_bootstrap_matches()` builds it from class
+assignments: the class of every person (or combination of conditions) in the
+reference solution and in each replicate. MMnomen fits no model; the
+replicates can come from any method. With MMLCA, for instance, they can be
+obtained from `stability_mmlca()`, which refits the model on bootstrap
+samples. This step uses individual or combination-level data, so it is run
+where those data are kept; only its result, which is aggregated, needs to
+leave:
+
+```{r, eval = FALSE}
+library(MMLCA)
+# X: one row per person, conditions coded 1 = no, 2 = yes, as MMLCA expects
+st <- stability_mmlca(nclasses = 3, X = X, conditions = cond, nboot = 20, plot = FALSE)
+# class of every person (or combination, X_all) in each bootstrap refit
+boot <- sapply(st$results, function(r) assign_mmlca(r$obj[["3"]], X = X_all))
+m <- mmn_bootstrap_matches(D, reference = class_k3, replicates = boot, weights = n,
+                           group = "M60-69", method = "MMLCA_k3")
+mmn_stability(m, lab_k)
+```
+
+The fit of the three models can be read alongside:
+
+```{r}
+loxo_lca_k$fit
+```
+
+## 9. The guided interface
 
 Every step above can also be run from a local app:
 

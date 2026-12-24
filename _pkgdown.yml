@@ -16,5 +16,7 @@ reference:
   contents: [mmn_signature, mmn_name, mmn_similarity, mmn_families]
 - title: Audit against shared people
   contents: [mmn_overlap, mmn_overlap_crosswalk, mmn_read_label, mmn_label_equivalence, mmn_audit]
+- title: One method, several numbers of classes
+  contents: [mmn_transitions, mmn_bootstrap_matches, mmn_stability]
 - title: LOXO-MULTIPAP data
-  contents: [loxo_counts, loxo_overlap, loxo_expert_labels]
+  contents: [loxo_counts, loxo_overlap, loxo_expert_labels, loxo_lca_k]

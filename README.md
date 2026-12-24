@@ -31,6 +31,7 @@ MMnomen::run_app()
 | Families of patterns across methods and populations | `mmn_families()` |
 | Step-by-step explanation of any name | `mmn_explain()` |
 | Audit of any set of names for synonymy and homonymy, using shared individuals | `mmn_overlap()`, `mmn_overlap_crosswalk()`, `mmn_audit()` |
+| One method with several numbers of classes: what happens to each class, and stability of names across resamples | `mmn_transitions()`, `mmn_bootstrap_matches()`, `mmn_stability()` |
 | Simulated cohort from aggregated counts (teaching, tests) | `mmn_simulate()` |
 | Read free-text labels into domains | `mmn_read_label()`, `mmn_label_equivalence()` |
 
@@ -69,7 +70,9 @@ dictionary used in LOXO-MULTIPAP.
 
 The LOXO-MULTIPAP case study is shipped as aggregated data only:
 `loxo_counts` (80 patterns x conditions), `loxo_overlap` (people shared by
-264 pairs of patterns) and `loxo_expert_labels`. The vignette reproduces the
+264 pairs of patterns) and `loxo_expert_labels`; `loxo_lca_k` holds the
+single-method example (latent classes with 3 to 5 classes and 20 bootstrap
+refits in men aged 60-69). The vignette reproduces the
 case study from them (`vignette("MMnomen")`):
 
 ```r
