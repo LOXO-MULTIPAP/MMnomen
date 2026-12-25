@@ -31,7 +31,15 @@ four kinds of table:
 
 This vignette reproduces the LOXO-MULTIPAP case study from the aggregated
 data shipped with the package, and then shows the same workflow starting from
-individual data.
+individual data. The case study comes as three datasets, loaded with the
+package:
+
+| Dataset | What it holds | Used to |
+|---|---|---|
+| `loxo_counts` | four counts per pattern and condition (80 patterns, 56 conditions) | name (sections 1-4) |
+| `loxo_overlap` | people shared by each pair of patterns from two methods in the same group (264 pairs) | audit (section 5) |
+| `loxo_expert_labels` | the labels the analysts gave to the 80 patterns | audit the analysts' labels (sections 5-6) |
+
 
 ## 1. Input: four counts per pattern and condition
 
@@ -88,8 +96,18 @@ opinion: how many people two patterns found by different methods share.
 
 **The reference: shared people.** For each pair of patterns from two methods
 in the same group, the Jaccard index is the number of people in both patterns
-divided by the number of people in either. Pairs are then sorted into three
-zones:
+divided by the number of people in either. In the case study these pairs come
+in `loxo_overlap`, one row per pair: the two patterns (`a`, `b`), their sizes
+(`n_a`, `n_b`), the people in both (`n_shared`) and the Jaccard index. How it
+was obtained without sharing individuals is explained at the end of this
+section.
+
+```{r}
+head(loxo_overlap)
+nrow(loxo_overlap)
+```
+
+Pairs are then sorted into three zones:
 
 | Zone | Jaccard | What the names should do |
 |---|---|---|
@@ -119,7 +137,8 @@ comparison of the names (columns). Synonymies are everything in the *same
 people* row except the *equivalent* column; homonymies are the *equivalent*
 cell of the *distinct people* row.
 
-Labels given by the analysts of each method, one pattern at a time:
+Labels given by the analysts of each method, one pattern at a time, come in
+`loxo_expert_labels`:
 
 ```{r}
 experts <- setNames(loxo_expert_labels$label, loxo_expert_labels$pattern_id)
