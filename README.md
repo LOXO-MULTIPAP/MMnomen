@@ -20,20 +20,43 @@ install.packages(c("shiny", "bslib", "DT", "zip"))
 MMnomen::run_app()
 ```
 
-## What it does
+## How it works
+
+**MMnomen does two things:**
+
+1. **Names** patterns with explicit rules: the conditions over-represented in
+   each pattern, a vocabulary of clinical domains and a grammar.
+2. **Audits** any set of names, its own or labels given by hand, against the
+   people that patterns share: the same people should carry equivalent
+   names, different people different names.
+
+**It needs two kinds of data:** four counts per pattern and condition, to
+name; and the people shared by each pair of patterns, to audit.
+
+**They can come from four kinds of table:**
+
+| What you have | Gives | Function |
+|---|---|---|
+| Counts per pattern and condition (N, n_k, n_d, n_dk) | names | `mmn_counts()` |
+| One row per person: conditions (0/1) and the pattern of each method | names and audit | `mmn_counts_from_individual()`, `mmn_overlap()` |
+| One row per combination of conditions (a key such as "0100...1"), the pattern of each method and the number of people | names and audit | `mmn_from_crosswalk()` |
+| A published table of signatures (prevalences by pattern) | names, approximately | `mmn_counts_from_signature()` |
+
+Rows per person or per combination stay where the data are kept; only
+aggregated results need to be shared.
+
+## Functions
 
 | Step | Function |
 |---|---|
-| Input: four counts per pattern and condition (individual or aggregated data) | `mmn_counts()`, `mmn_counts_from_individual()` |
-| Input rebuilt from a published signature table (patterns named elsewhere) | `mmn_counts_from_signature()` |
-| Disease signature: O/E with CI, core and secondary conditions | `mmn_signature()` |
-| Name with a user-supplied vocabulary and an explicit grammar | `mmn_name()` |
-| Families of patterns across methods and populations | `mmn_families()` |
-| Step-by-step explanation of any name | `mmn_explain()` |
-| Audit of any set of names for synonymy and homonymy, using shared individuals | `mmn_overlap()`, `mmn_overlap_crosswalk()`, `mmn_audit()` |
-| One method with several numbers of classes: what happens to each class, and stability of names across resamples | `mmn_transitions()`, `mmn_bootstrap_matches()`, `mmn_stability()` |
-| Simulated cohort from aggregated counts (teaching, tests) | `mmn_simulate()` |
+| Run signature, names and families | `mmnomen()`; step by step `mmn_signature()`, `mmn_name()`, `mmn_families()` |
+| Vocabulary and rules | `mmn_dictionary()`, `mmn_dictionary_loxo()`, `mmn_config()` |
+| How a name was built | `mmn_explain()` |
+| Audit names against shared people | `mmn_audit()` |
+| Check your own labels: compare them with the rules, agreement between analysts | `mmn_compare_labels()`, `mmn_rater_agreement()` |
+| One method, several numbers of classes; stability across resamples | `mmn_transitions()`, `mmn_bootstrap_matches()`, `mmn_stability()` |
 | Read free-text labels into domains | `mmn_read_label()`, `mmn_label_equivalence()` |
+| Simulated cohort from counts (teaching, tests) | `mmn_simulate()` |
 
 `mmnomen()` runs signature, names and families in one call and keeps the
 dictionary, thresholds and package version with the result.
@@ -45,7 +68,8 @@ walks through the procedure: load data (aggregated counts, or rows per person
 or per combination of conditions with one column per clustering method), map
 the study's conditions to the vocabulary with suggested domains, set the
 rules, review names with a step-by-step explanation, review families and
-record reassignments, audit names against shared people, and export the
+record reassignments, check your own labels against the rule-based names
+and between analysts, audit names against shared people, and export the
 results with `reproduce.R`, a script that rebuilds them without the app.
 Nothing leaves your computer, and exports contain aggregated counts only.
 

@@ -9,13 +9,15 @@ reference:
 - title: Run everything
   contents: [mmnomen, mmn_explain, run_app]
 - title: Input
-  contents: [mmn_counts, mmn_counts_from_individual, mmn_counts_from_signature, mmn_bind_counts, mmn_simulate]
+  contents: [mmn_counts, mmn_counts_from_individual, mmn_from_crosswalk, mmn_decode_combinations, mmn_counts_from_signature, mmn_bind_counts, mmn_simulate]
 - title: Vocabulary and rules
   contents: [mmn_dictionary, mmn_dictionary_loxo, mmn_unmapped, mmn_config]
 - title: Naming steps
   contents: [mmn_signature, mmn_name, mmn_similarity, mmn_families]
 - title: Audit against shared people
   contents: [mmn_overlap, mmn_overlap_crosswalk, mmn_read_label, mmn_label_equivalence, mmn_audit]
+- title: Your own labels
+  contents: [mmn_compare_labels, mmn_rater_agreement]
 - title: One method, several numbers of classes
   contents: [mmn_transitions, mmn_bootstrap_matches, mmn_stability]
 - title: LOXO-MULTIPAP data

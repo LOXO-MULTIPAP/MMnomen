@@ -12,6 +12,23 @@ knitr::opts_chunk$set(collapse = TRUE, comment = "#>")
 library(MMnomen)
 ```
 
+MMnomen does two things. It **names** patterns with explicit rules, and it
+**audits** any set of names, including the labels that analysts give by
+hand, against the people patterns share. The audit does not require adopting
+the rule-based names: a team can keep its own labels and use MMnomen to
+check them before publishing (section 6).
+
+It needs two kinds of data: four counts per pattern and condition, to name,
+and the people shared by each pair of patterns, to audit. They can come from
+four kinds of table:
+
+| What you have | Gives | Function | Section |
+|---|---|---|---|
+| Counts per pattern and condition | names | `mmn_counts()` | 1 |
+| One row per person, with the pattern of each method | names and audit | `mmn_counts_from_individual()`, `mmn_overlap()` | 8 |
+| One row per combination of conditions, with the pattern of each method and its number of people (a crosswalk) | names and audit | `mmn_from_crosswalk()` | 5, 8 |
+| A published table of signatures | names, approximately | `mmn_counts_from_signature()` | `?mmn_counts_from_signature` |
+
 This vignette reproduces the LOXO-MULTIPAP case study from the aggregated
 data shipped with the package, and then shows the same workflow starting from
 individual data.
@@ -154,7 +171,56 @@ people); pattern 1 of LCA holds `"110"` (120 people). They share the 120
 people of `"110"`, so Jaccard = 120 / (180 + 120 - 120) = 0.67: the same
 people. Only counts per combination leave each centre, never individuals.
 
-## 6. Sensitivity of names to the rules
+## 6. Audit your own labels
+
+Most studies will keep naming their patterns by hand. MMnomen can check
+those labels in three ways, none of which requires using its names:
+
+| Question | Function | What it needs |
+|---|---|---|
+| Do my labels give the same name to the same people, and different names to different people? | `mmn_audit()` | labels + people shared between methods or solutions |
+| Where do my labels depart from what the data show, and how? | `mmn_compare_labels()` | labels + the four counts per pattern and condition |
+| Do several analysts who labelled the same patterns agree? | `mmn_rater_agreement()` | two or more labels per pattern |
+
+The first was shown in section 5. The second puts each label next to the
+rule-based name of the same pattern. It shows how the label was read into
+domains, so that a reading can be questioned and the reading rules changed,
+and it flags the most informative difference:
+
+```{r}
+cmp <- mmn_compare_labels(res, experts)
+table(cmp$issue)
+head(as.data.frame(cmp)[cmp$issue != "", c("label", "label_domains", "name", "issue")])
+```
+
+In LOXO-MULTIPAP the most frequent difference is a clinical label on a
+non-specific pattern: 21 of the 23 patterns with no clearly over-represented
+condition were given a clinical name, most often "cardiometabolic". These
+are large residual groups of people with common conditions, and naming them
+after a clinical domain is what produced most of the homonymies.
+
+When several analysts label the same patterns independently, their agreement
+can be measured pattern by pattern: two labels agree when they refer to
+largely the same domains, whatever the wording or language. Labels go in a
+table with one row per pattern and analyst:
+
+```{r}
+toy <- data.frame(
+  pattern_id = rep(c("W70-79|LCA|1", "W70-79|LCA|2", "W70-79|LCA|3"), each = 3),
+  rater = rep(c("A", "B", "C"), 3),
+  label = c("Cardiometabolic", "Cardiovascular and diabetes", "Cardiometabólico",
+            "Respiratory", "COPD and asthma", "Multisystem",
+            "Mental health", "Neuropsychiatric", "Musculoskeletal"))
+ag <- mmn_rater_agreement(toy)
+ag
+ag$pairs
+```
+
+Rule-based names agree with themselves by construction: the same rules give
+the same name to the same counts. The contrast that matters is whether the
+analysts' labels agree with each other and with the people patterns share.
+
+## 7. Sensitivity of names to the rules
 
 Rules are explicit, so their influence can be measured. With a dictionary
 that follows ICD-10 chapters strictly, names use the chapter vocabulary, but
@@ -166,7 +232,7 @@ table(clinical = res$patterns$family, icd10_chapters = res_icd$patterns$family)
 res_icd$families$families[, c("code", "name_en")]
 ```
 
-## 7. Starting from individual data
+## 8. Starting from individual data
 
 With individual data, counts are computed by `mmn_counts_from_individual()`,
 from hard assignments or from membership probabilities (fuzzy c-means,
@@ -179,7 +245,31 @@ cnt_ind <- mmn_counts_from_individual(sim$conditions, sim$cluster, method = "LCA
 mmnomen(cnt_ind, families = FALSE)
 ```
 
-## 8. One method, several numbers of classes
+**From a crosswalk.** When individuals cannot leave a centre, each centre can
+work from a crosswalk: one row per combination of conditions, coded as a
+string of 0s and 1s, with the pattern each method assigned to it, plus the
+number of people who have each combination (in the same file or in a
+frequency file). `mmn_from_crosswalk()` builds both inputs of MMnomen from it:
+the counts for naming and the people shared by patterns for the audit. This
+is how LOXO-MULTIPAP was processed. A crosswalk can identify people with rare
+combinations, so it is used where the data are kept and only its result,
+which is aggregated, is shared.
+
+```{r}
+cond <- c("ASTHMA", "COPD", "HEART_FAILURE")
+cw <- data.frame(Combination = c("110", "011", "100", "001"),
+                 Kmeans = c(1, 2, 1, 2), LCA = c(1, 2, 2, 2))
+fq <- data.frame(Combination = c("110", "011", "100", "001"), Frequency = c(120, 80, 60, 40))
+x <- mmn_from_crosswalk(cw, c("Kmeans", "LCA"), cond, frequencies = fq, group = "W60-69")
+x$check
+x$overlap[, c("a", "b", "n_a", "n_b", "n_shared", "jaccard")]
+```
+
+Position *i* of the key stands for condition `cond[i]`. In LOXO-MULTIPAP the
+keys follow the alphabetical order of the condition names, without prostate
+diseases in women.
+
+## 9. One method, several numbers of classes
 
 Most studies use a single clustering method and must choose how many
 patterns to keep. The same rules can name every candidate solution, and the
@@ -265,7 +355,7 @@ The fit of the three models can be read alongside:
 loxo_lca_k$fit
 ```
 
-## 9. The guided interface
+## 10. The guided interface
 
 Every step above can also be run from a local app:
 

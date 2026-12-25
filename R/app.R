@@ -21,6 +21,7 @@ run_app <- function(...) {
   if (length(miss)) stop("run_app() needs: ", paste(miss, collapse = ", "),
                          ". Install with install.packages(c(\"", paste(miss, collapse = "\", \""), "\")).",
                          call. = FALSE)
+  old <- options(shiny.maxRequestSize = 1024^3); on.exit(options(old))   # crosswalks can be large
   shiny::runApp(shiny::shinyApp(.app_ui(), .app_server), ...)
 }
 
@@ -90,7 +91,7 @@ run_app <- function(...) {
 # Definitions shown when hovering over a term in the app (see also
 # Supplementary Table S1 of the article).
 .app_glossary <- function() list(
-  src = "Aggregated counts: one row per pattern and condition with N, n_k, n_d and n_dk. Individual data: one row per person, or per combination of conditions with its number of people, and one column per clustering method with the pattern assigned.",
+  src = "MMnomen needs four counts per pattern and condition to name patterns, and the people patterns share to audit names. Counts per pattern and condition give the first. Rows per person, or per combination of conditions with its number of people, and one column per method with the pattern assigned, give both.",
   dict_src = "The vocabulary maps each condition to one clinical domain and gives the terms used in names. It is an input: use the case-study vocabulary or your own.",
   oe_core = "O/E = prevalence of the condition in the pattern / prevalence in its reference population. A core condition has O/E at least this value, prevalence at least the core minimum, and a lower confidence limit above 1.",
   prev_core = "Minimum share of the pattern's people with the condition for it to be a core condition (0.05 = 5%).",
@@ -105,7 +106,7 @@ run_app <- function(...) {
   fam_cos = "Patterns are compared by the cosine of their signature profiles: which conditions are elevated and in what proportion, not how large the ratios are. Families are formed by average-linkage clustering cut at this similarity.",
   core_silhouette = "Silhouette = how much better a pattern fits its family than the nearest other family (\u22121 to 1). Members at or above this value are core members, and only core members shape the family name.",
   ov_src = "People shared by two patterns of different methods in the same group, summarised by the Jaccard index: people in both / people in either.",
-  lab_src = "Pattern names are built one pattern at a time, as experts label them: the fair comparison with expert labels. Family names give one name to similar patterns across methods and groups.",
+  lab_src = "Pattern names are built one pattern at a time, as experts label them: the fair comparison with expert labels. Family names give one name to similar patterns across methods and groups. Your labels are those loaded in tab 6.",
   same = "Pairs sharing at least this Jaccard index describe the same people and should carry equivalent names; when they do not, the pair is a synonymy.",
   distinct = "Pairs below this Jaccard index describe different people and should carry different names; when their names are equivalent, the pair is a homonymy.",
   group = "Reference population in which the clustering was run (e.g. a sex\u2013age group). Expected values refer to it.",
@@ -145,6 +146,14 @@ run_app <- function(...) {
   n_shared = "People in both classes.",
   share_of_a = "Share of the people of the first class that go to this class.",
   change = "Kept: the main destination holds the same people (Jaccard \u2265 upper threshold). Split: its people divide between two or more classes. Dispersed: neither.",
+  lab_input = "Labels given by hand to the patterns, one per pattern, or one per pattern and analyst (column rater). They are compared with the rule-based names, audited against the people patterns share (tab 7) and, with several analysts, compared with each other.",
+  label = "Label given by the analyst, as written.",
+  label_domains = "Clinical domains read in the label by the reading rules of the vocabulary. If a reading is wrong, the rules can be changed.",
+  signature_domains = "Domains of the conditions over-represented in the pattern (its signature).",
+  lead_domain = "Domain with most weight in the signature.",
+  issue = "Main difference between the label and the data: a clinical label on a non-specific pattern; a non-specific label on a pattern with a signature; a label with no domain; a label that omits the leading domain; or a label that names domains outside the signature.",
+  rater_a = "First analyst of the pair.", rater_b = "Second analyst of the pair.",
+  cw_order = "Which condition each position of the key stands for. LOXO-MULTIPAP keys follow the alphabetical order of the condition names (without prostate diseases in women, whose keys have one position less). Check the prevalences in the Data tab against your own tables.",
   tr_name = "For a kept class: same name, or renamed (same people, different name: a synonymy)."
 )
 
@@ -188,20 +197,30 @@ run_app <- function(...) {
     bslib::nav_panel("1 Data",
       bslib::layout_sidebar(
         sidebar = bslib::sidebar(width = 340,
-          shiny::radioButtons("src", .tip("Source", "src"), c(
-            "Example: LOXO-MULTIPAP, three methods (aggregated)" = "demo",
-            "Example: one method, 3 to 5 latent classes (aggregated)" = "demo_k",
-            "Aggregated counts (CSV)" = "agg",
-            "One row per person or per combination (CSV)" = "ind")),
-          shiny::conditionalPanel("input.src != 'demo' && input.src != 'demo_k'",
+          shiny::radioButtons("src", .tip("What table do you have?", "src"), c(
+            "Example: LOXO-MULTIPAP, three methods" = "demo",
+            "Example: one method, 3 to 5 latent classes" = "demo_k",
+            "Counts per pattern and condition" = "agg",
+            "One row per person, or per combination of conditions" = "ind")),
+          shiny::conditionalPanel("input.src == 'agg' || input.src == 'ind'",
             shiny::fileInput("file", "CSV file", accept = ".csv"),
             shiny::selectInput("sep", "Separator", c("Comma" = ",", "Semicolon" = ";", "Tab" = "\t"))),
           shiny::conditionalPanel("input.src == 'agg'",
-            s$p(class = "small text-muted", "Columns: pattern, condition, N, n_k, n_d, n_dk; optionally group and method."),
+            s$p(class = "small text-muted", "Columns: pattern, condition, N, n_k, n_d, n_dk; optionally group and method. ",
+                "Enough to name the patterns; the audit also needs the people patterns share."),
             shiny::uiOutput("agg_cols")),
           shiny::conditionalPanel("input.src == 'ind'",
-            s$p(class = "small text-muted", "0/1 columns for conditions, one column per clustering method with the pattern of each row; optionally a group column and a column with the number of people per row."),
-            shiny::uiOutput("ind_cols")),
+            s$p(class = "small text-muted", "Conditions as 0/1 columns, or as one key of 0s and 1s (\u201c0100\u20261\u201d) per combination; ",
+                "one column per method with the pattern of each row; and, for combinations, the number of people with each, ",
+                "here or in a separate frequency file. The format is detected. Everything stays on your computer."),
+            shiny::uiOutput("ind_cols"),
+            shiny::conditionalPanel("output.has_key",
+              shiny::fileInput("fq_file", "Frequencies CSV (key and number of people), if not in the file above", accept = ".csv"),
+              shiny::uiOutput("fq_cols"),
+              shiny::radioButtons("cw_order", .tip("Condition of each position of the key", "cw_order"),
+                                  c("Alphabetical order of the vocabulary's conditions" = "alpha", "Upload the order (CSV, one column)" = "file")),
+              shiny::conditionalPanel("input.cw_order == 'file'", shiny::fileInput("cw_order_file", NULL, accept = ".csv")),
+              shiny::textInput("cw_group", .tip("Group of these data", "group"), "all"))),
           shiny::actionButton("load", "Use these data", class = "btn-primary")),
         bslib::card(bslib::card_header("Data in use"), shiny::uiOutput("data_summary"),
                     DT::DTOutput("data_preview")))),
@@ -247,7 +266,24 @@ run_app <- function(...) {
           shiny::textInput("ov_reason", "Reason (required)"),
           s$div(style = "margin-top: 32px", shiny::actionButton("ov_add", "Reassign"))),
         DT::DTOutput("ov_tbl"), shiny::actionButton("ov_clear", "Remove all reassignments", class = "btn-sm"))),
-    bslib::nav_panel("6 Audit",
+    bslib::nav_panel("6 Your labels",
+      bslib::layout_sidebar(
+        sidebar = bslib::sidebar(width = 340,
+          shiny::radioButtons("lab_in", .tip("Labels given by hand", "lab_input"),
+                              c("Example: LOXO-MULTIPAP expert labels" = "demo",
+                                "Upload CSV: pattern_id, label [, rater]" = "file")),
+          shiny::conditionalPanel("input.lab_in == 'file'", shiny::fileInput("lab_file", NULL, accept = ".csv")),
+          shiny::downloadButton("lab_template", "Template with your pattern ids", class = "btn-sm"),
+          shiny::uiOutput("rater_ui"),
+          s$p(class = "small text-muted", "You do not need to use the rule-based names: MMnomen can check your own labels. ",
+              "Each label is read into the clinical domains it refers to; check the reading in the column ", s$em("label_domains"), ".")),
+        bslib::card(bslib::card_header("Your labels next to the rule-based names"), shiny::uiOutput("lab_note"),
+                    shiny::verbatimTextOutput("lab_sum"), DT::DTOutput("lab_tbl")),
+        shiny::conditionalPanel("output.has_raters",
+          bslib::card(bslib::card_header("Agreement between analysts"),
+            s$p(class = "small", "Two labels agree when they refer to largely the same clinical domains, whatever the wording or language."),
+            shiny::verbatimTextOutput("agree_sum"), DT::DTOutput("agree_tbl"))))),
+    bslib::nav_panel("7 Audit",
       bslib::layout_sidebar(
         sidebar = bslib::sidebar(width = 340,
           shiny::radioButtons("ov_src", .tip("People shared by patterns", "ov_src"),
@@ -255,8 +291,7 @@ run_app <- function(...) {
           shiny::conditionalPanel("input.ov_src == 'file'",
             shiny::fileInput("ov_file", "Columns a, b, jaccard (pattern ids as group|method|cluster)", accept = ".csv")),
           shiny::radioButtons("lab_src", .tip("Names to audit", "lab_src"), c("MMnomen pattern names" = "pattern",
-                              "MMnomen family names" = "family", "My labels (CSV: pattern_id, label)" = "file")),
-          shiny::conditionalPanel("input.lab_src == 'file'", shiny::fileInput("lab_file", NULL, accept = ".csv")),
+                              "MMnomen family names" = "family", "Your labels (tab 6)" = "file")),
           num("same", "Same people: Jaccard \u2265", 0.5, 0.05), num("distinct", "Distinct people: Jaccard <", 0.1, 0.05),
           shiny::checkboxInput("nested", .tip("Solutions of one method with different numbers of classes", "nested"), FALSE)),
         bslib::card(bslib::card_header("How to read the audit"),
@@ -280,7 +315,7 @@ run_app <- function(...) {
             DT::DTOutput("trans_tbl"))),
         bslib::card(bslib::card_header("Do names follow the people?"), shiny::uiOutput("audit_note"),
                     shiny::verbatimTextOutput("audit_sum"), DT::DTOutput("audit_tbl")))),
-    bslib::nav_panel("7 Export",
+    bslib::nav_panel("8 Export",
       bslib::card(bslib::card_header("Export"),
         s$p("A zip file with the names, families, signatures, vocabulary, rules, reassignments and audit, plus ",
             s$code("reproduce.R"), ", which rebuilds the same results with MMnomen functions, without the app. ",
@@ -295,6 +330,19 @@ run_app <- function(...) {
   rv <- shiny::reactiveValues(counts = NULL, overlap = NULL, res = NULL, overrides = NULL, mapping = NULL, last = NULL)
   csv <- function(f) utils::read.csv(f$datapath, sep = input$sep, stringsAsFactors = FALSE, check.names = FALSE)
   raw <- shiny::reactive({ shiny::req(input$file); csv(input$file) })
+  ind_chr <- shiny::reactive({ shiny::req(input$file)
+    utils::read.csv(input$file$datapath, sep = input$sep, colClasses = "character", stringsAsFactors = FALSE, check.names = FALSE) })
+  key_cols <- shiny::reactive({
+    x <- ind_chr(); names(x)[vapply(x, function(v) all(grepl("^[01]{2,}$", utils::head(v[!is.na(v)], 200))), logical(1))] })
+  output$has_key <- shiny::reactive(identical(input$src, "ind") && isTRUE(tryCatch(length(key_cols()) > 0, error = function(e) FALSE)))
+  shiny::outputOptions(output, "has_key", suspendWhenHidden = FALSE)
+  fq_raw <- shiny::reactive({ if (is.null(input$fq_file)) return(NULL)
+    utils::read.csv(input$fq_file$datapath, colClasses = "character", stringsAsFactors = FALSE, check.names = FALSE) })
+  output$fq_cols <- shiny::renderUI({
+    fq <- fq_raw(); if (is.null(fq)) return(NULL)
+    shiny::selectInput("fq_n", "People per combination (frequency file)", names(fq),
+                       if ("Frequency" %in% names(fq)) "Frequency" else names(fq)[2])
+  })
 
   output$agg_cols <- shiny::renderUI({
     shiny::req(input$src == "agg"); nm <- names(raw()); g <- function(x) if (x %in% nm) x else nm[1]
@@ -306,10 +354,20 @@ run_app <- function(...) {
       shiny::selectInput("c_method", "Method (optional)", c("(none)", nm), if ("method" %in% nm) "method" else "(none)"))
   })
   output$ind_cols <- shiny::renderUI({
-    shiny::req(input$src == "ind"); nm <- names(raw())
-    bin <- nm[vapply(raw(), function(v) all(v %in% c(0, 1, NA)), logical(1))]
+    shiny::req(input$src == "ind"); x <- ind_chr(); nm <- names(x); kc <- key_cols()
+    if (length(kc)) {
+      oth <- setdiff(nm, kc)
+      return(shiny::tagList(
+        shiny::tags$p(class = "small", shiny::tags$b("Combinations with a key detected.")),
+        shiny::selectInput("cw_key", "Key column", kc),
+        shiny::selectizeInput("i_methods", "Pattern column(s), one per method", oth,
+                              intersect(c("Fuzzy_c_means", "K_means", "LCA", "Fuzzy", "Kmeans"), oth), multiple = TRUE),
+        shiny::selectInput("i_weight", "People per combination (column of this file)", c("(in a frequency file)", oth),
+                           intersect(c("Frequency", "n", "N"), oth)[1])))
+    }
+    bin <- nm[vapply(x, function(v) all(v %in% c("0", "1", NA, "")), logical(1))]
     shiny::tagList(
-      shiny::selectizeInput("i_methods", "Pattern column(s), one per method", setdiff(nm, bin), multiple = TRUE),
+      shiny::selectizeInput("i_methods", "Pattern column(s), one per method", setdiff(nm, bin), setdiff(nm, bin), multiple = TRUE),
       shiny::selectInput("i_group", "Group (optional)", c("(none)", setdiff(nm, bin))),
       shiny::selectInput("i_weight", "People per row (optional)", c("(none)", setdiff(nm, bin))),
       shiny::selectizeInput("i_cond", "Condition columns (0/1)", bin, bin, multiple = TRUE))
@@ -329,11 +387,30 @@ run_app <- function(...) {
         list(counts = mmn_counts(x, cluster = input$c_cluster, condition = input$c_condition, N = input$c_N,
                                  n_k = input$c_nk, n_d = input$c_nd, n_dk = input$c_ndk,
                                  group = opt(input$c_group), method = opt(input$c_method)), overlap = NULL)
+      } else if (length(key_cols())) {
+        shiny::req(input$cw_key, length(input$i_methods) > 0)
+        cond <- if (identical(input$cw_order, "file")) { shiny::req(input$cw_order_file)
+                  as.character(utils::read.csv(input$cw_order_file$datapath, stringsAsFactors = FALSE)[[1]]) }
+                else sort(base_dict()$conditions$condition)
+        cw <- ind_chr(); fq <- fq_raw()
+        L <- nchar(cw[[input$cw_key]][1])
+        if (identical(input$cw_order, "alpha") && L == length(cond) - 1 && "PROSTATE_DISEASES" %in% cond) cond <- setdiff(cond, "PROSTATE_DISEASES")
+        use_fq <- is.null(input$i_weight) || input$i_weight == "(in a frequency file)"
+        if (use_fq) { shiny::validate(shiny::need(!is.null(fq), "Upload the frequency file, or choose the column with the number of people."))
+                      nn <- input$fq_n; fq[[nn]] <- as.numeric(fq[[nn]]) }
+        else { nn <- input$i_weight; cw[[nn]] <- as.numeric(cw[[nn]]); fq <- NULL }
+        x <- mmn_from_crosswalk(cw, input$i_methods, cond, frequencies = fq, key = input$cw_key, n = nn, group = input$cw_group)
+        shiny::showNotification(sprintf("Combinations: %s, people: %s%s.", format(x$check$combinations, big.mark = ","),
+                                        format(x$check$people, big.mark = ","),
+                                        if (x$check$combinations_without_frequency) sprintf("; %d combinations without frequency dropped",
+                                                                                           x$check$combinations_without_frequency) else ""),
+                                type = "message", duration = 10)
+        list(counts = x$counts, overlap = x$overlap)
       } else {
-        x <- raw(); shiny::req(length(input$i_methods) > 0, length(input$i_cond) > 0)
+        x <- ind_chr(); shiny::req(length(input$i_methods) > 0, length(input$i_cond) > 0)
         g <- if (input$i_group == "(none)") NULL else x[[input$i_group]]
-        w <- if (input$i_weight == "(none)") NULL else x[[input$i_weight]]
-        X <- as.matrix(x[input$i_cond])
+        w <- if (input$i_weight == "(none)") NULL else as.numeric(x[[input$i_weight]])
+        X <- as.matrix(x[input$i_cond]); storage.mode(X) <- "double"; X[is.na(X)] <- 0
         cl <- lapply(input$i_methods, function(m) mmn_counts_from_individual(X, x[[m]], g, method = m, weights = w))
         ov <- NULL
         if (length(input$i_methods) > 1) {
@@ -495,6 +572,65 @@ run_app <- function(...) {
                   options = list(dom = "t"))
   })
 
+  user_labels <- shiny::reactive({
+    if (identical(input$lab_in, "file")) {
+      shiny::req(input$lab_file)
+      l <- utils::read.csv(input$lab_file$datapath, stringsAsFactors = FALSE)
+    } else {
+      env <- new.env(); utils::data("loxo_expert_labels", package = "MMnomen", envir = env); l <- env$loxo_expert_labels
+    }
+    shiny::validate(shiny::need(all(c("pattern_id", "label") %in% names(l)), "The file needs columns pattern_id and label (and optionally rater)."))
+    if (!"rater" %in% names(l)) l$rater <- "labels"
+    l$rater <- as.character(l$rater); l[!is.na(l$label) & nzchar(l$label), c("pattern_id", "rater", "label")]
+  })
+  output$rater_ui <- shiny::renderUI({
+    r <- tryCatch(unique(user_labels()$rater), error = function(e) character(0))
+    if (length(r) > 1) shiny::selectInput("rater", "Analyst to compare and audit", r)
+  })
+  user_labels_one <- shiny::reactive({
+    l <- user_labels(); r <- unique(l$rater)
+    l[l$rater == if (length(r) > 1 && !is.null(input$rater) && input$rater %in% r) input$rater else r[1], ]
+  })
+  lab_cmp <- shiny::reactive({
+    shiny::req(rv$res); l <- user_labels_one()
+    tryCatch(suppressWarnings(mmn_compare_labels(rv$res, stats::setNames(l$label, l$pattern_id), dict())),
+             error = function(e) shiny::validate(shiny::need(FALSE, conditionMessage(e))))
+  })
+  output$lab_note <- shiny::renderUI({
+    if (is.null(rv$res)) return(shiny::tags$p(class = "text-muted", "No names yet: load data in tab 1 first."))
+    if (identical(input$lab_in, "demo") && !identical(input$src, "demo"))
+      shiny::tags$p(class = "text-warning", "The example labels belong to the LOXO-MULTIPAP example data (tab 1).")
+  })
+  output$lab_sum <- shiny::renderText({
+    x <- lab_cmp(); tb <- table(x$issue[nzchar(x$issue)])
+    paste(c(sprintf("Labels equivalent to the rule-based name: %d of %d", sum(x$equivalence == "equivalent"), nrow(x)),
+            if (length(tb)) c("Differences:", sprintf("  %s: %d", names(tb), as.vector(tb)))), collapse = "\n")
+  })
+  output$lab_tbl <- DT::renderDT({
+    x <- as.data.frame(unclass(lab_cmp()), stringsAsFactors = FALSE)
+    cols <- c("pattern_id", "label", "label_domains", "name", "specificity", "signature_domains", "equivalence", "issue")
+    .dt(x[cols], colnames = c("Pattern", "Your label", "Domains read in it", "Rule-based name", "Specificity",
+                              "Signature domains", "Equivalence", "Issue"),
+        keys = c("pattern_id", "label", "label_domains", "name", "specificity", "signature_domains", "equivalence", "issue"),
+        options = list(pageLength = 10, scrollX = TRUE))
+  })
+  agreement <- shiny::reactive({
+    l <- user_labels(); shiny::req(length(unique(l$rater)) > 1)
+    mmn_rater_agreement(l, dict())
+  })
+  output$has_raters <- shiny::reactive(isTRUE(tryCatch(length(unique(user_labels()$rater)) > 1, error = function(e) FALSE)))
+  shiny::outputOptions(output, "has_raters", suspendWhenHidden = FALSE)
+  output$agree_sum <- shiny::renderText(paste(utils::capture.output(print(agreement())), collapse = "\n"))
+  output$agree_tbl <- DT::renderDT(.dt(agreement()$pairs, keys = c("pattern_id", "rater_a", "rater_b", "label_a", "label_b", "equivalence"),
+                                       options = list(pageLength = 10, scrollX = TRUE)))
+  output$lab_template <- shiny::downloadHandler(
+    filename = function() "labels_template.csv",
+    content = function(file) {
+      ids <- if (!is.null(rv$res)) rv$res$patterns$pattern_id else character(0)
+      utils::write.csv(data.frame(pattern_id = ids, rater = rep("A", length(ids)), label = rep("", length(ids))),
+                       file, row.names = FALSE)
+    })
+
   audit <- shiny::reactive({
     shiny::req(rv$res)
     ov <- if (input$ov_src == "file") { shiny::req(input$ov_file); utils::read.csv(input$ov_file$datapath, stringsAsFactors = FALSE) } else rv$overlap
@@ -503,8 +639,7 @@ run_app <- function(...) {
     lab <- switch(input$lab_src,
       family = stats::setNames(p$family_name_en, p$pattern_id),
       pattern = stats::setNames(p$name_en, p$pattern_id),
-      file = { shiny::req(input$lab_file); l <- utils::read.csv(input$lab_file$datapath, stringsAsFactors = FALSE)
-               stats::setNames(l$label, l$pattern_id) })
+      file = { l <- user_labels_one(); stats::setNames(l$label, l$pattern_id) })
     tryCatch(mmn_audit(ov, lab, dict(), same = input$same, distinct = input$distinct),
              error = function(e) shiny::validate(shiny::need(FALSE, conditionMessage(e))))
   })
@@ -564,8 +699,12 @@ run_app <- function(...) {
           tr <- try(transitions(), silent = TRUE)
           if (!inherits(tr, "try-error")) w(as.data.frame(unclass(tr)), "transitions.csv")
         }
-        if (input$lab_src == "file" && !is.null(input$lab_file))
-          w(utils::read.csv(input$lab_file$datapath, stringsAsFactors = FALSE), "audited_labels.csv")
+        ul <- try(user_labels(), silent = TRUE)
+        if (!inherits(ul, "try-error") && !is.null(ul)) {
+          w(ul, "your_labels.csv")
+          cmp <- try(lab_cmp(), silent = TRUE); if (!inherits(cmp, "try-error")) w(as.data.frame(unclass(cmp)), "labels_vs_rules.csv")
+          if (input$lab_src == "file") w(user_labels_one(), "audited_labels.csv")
+        }
       }
       writeLines(.reproduce_script(unclass(cfg()), !is.null(rv$overrides), has_audit, input$lab_src), file.path(tmp, "reproduce.R"))
       zip::zipr(file, list.files(tmp, full.names = TRUE))

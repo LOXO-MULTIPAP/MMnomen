@@ -222,3 +222,43 @@ test_that("bootstrap matches of the reference itself give full stability", {
   st <- mmn_stability(m, setNames(ref$patterns$name_en, ref$patterns$pattern_id))
   expect_true(all(st$pct_same_name == 100))
 })
+
+test_that("expert labels can be compared with the rule-based names", {
+  res <- mmnomen(mmn_counts(loxo_counts, group = "group", method = "method"))
+  experts <- setNames(loxo_expert_labels$label, loxo_expert_labels$pattern_id)
+  cmp <- mmn_compare_labels(res, experts)
+  expect_s3_class(cmp, "mmn_label_comparison")
+  expect_equal(nrow(cmp), 80)
+  ns <- cmp$specificity == "non-specific"
+  expect_equal(sum(ns), 23)
+  expect_equal(sum(cmp$issue == "clinical label on a non-specific pattern"), 21)
+})
+
+test_that("agreement between analysts is measured pattern by pattern", {
+  toy <- data.frame(pattern_id = rep(c("p1", "p2"), each = 3), rater = rep(c("A", "B", "C"), 2),
+                    label = c("Cardiometabolic", "Cardiovascular and diabetes", "Cardiometabolic",
+                              "Respiratory", "Respiratory", "Musculoskeletal"))
+  ag <- mmn_rater_agreement(toy)
+  expect_equal(ag$by_pattern$all_equivalent, c(TRUE, FALSE))
+  expect_equal(nrow(ag$pairs), 6)
+  expect_equal(sum(ag$by_rater_pair$patterns), 6)
+})
+
+test_that("a crosswalk of combinations gives the same counts and overlap as individual rows", {
+  cnt <- mmn_counts(loxo_counts, group = "group", method = "method")
+  sim <- mmn_simulate(cnt, n = 3000, group = "W70-79", method = "LCA", seed = 4)
+  X <- sim$conditions; key <- apply(X, 1, paste, collapse = "")
+  alt <- ifelse(X[, 1] == 1, "1", "2")                 # a second, deterministic "method"
+  cw <- unique(data.frame(Combination = key, LCA = sim$cluster, Alt = alt, stringsAsFactors = FALSE))
+  cw <- cw[!duplicated(cw$Combination), ]
+  keep <- key %in% cw$Combination & paste(key, sim$cluster) %in% paste(cw$Combination, cw$LCA)
+  fq <- as.data.frame(table(Combination = key[keep]), stringsAsFactors = FALSE); names(fq)[2] <- "Frequency"
+  x <- mmn_from_crosswalk(cw, c("LCA", "Alt"), colnames(X), frequencies = fq, group = "W70-79")
+  direct <- mmn_counts_from_individual(X[keep, ], sim$cluster[keep], rep("W70-79", sum(keep)), method = "LCA")
+  a <- as.data.frame(unclass(x$counts)); a <- a[a$method == "LCA", ]
+  b <- as.data.frame(unclass(direct))
+  m <- merge(a, b, by = c("cluster", "condition"))
+  expect_equal(m$n_dk.x, m$n_dk.y)
+  expect_equal(x$check$people, sum(keep))
+  expect_true(all(c("n_shared", "jaccard") %in% names(x$overlap)))
+})
